@@ -8,6 +8,7 @@ const messageSchema = new mongoose.Schema({
   body: { type: String, required: true },
   type: { type: String, enum: ['sms', 'email', 'whatsapp'], default: 'sms' },
   status: { type: String, enum: ['sent', 'delivered', 'failed'], default: 'sent' },
+  actionByTeamGenie: { type: String, default: 'Pending' },
 }, { timestamps: true });
 
 export default mongoose.model('Message', messageSchema);

@@ -47,7 +47,7 @@ export default function ContactGenie() {
 }
 
 function SendMessage({ branchId, onSent }) {
-  const [form, setForm] = useState({ to: '', subject: '', body: '', type: 'sms' });
+  const [form, setForm] = useState({ subject: '', body: '' });
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState({ type: '', text: '' });
 
@@ -58,7 +58,7 @@ function SendMessage({ branchId, onSent }) {
     try {
       await api.post('/messages', { ...form, branch: branchId });
       setMsg({ type: 'success', text: 'Message sent successfully' });
-      setForm({ to: '', subject: '', body: '', type: 'sms' });
+      setForm({ subject: '', body: '' });
       onSent();
     } catch (err) {
       setMsg({ type: 'error', text: err.response?.data?.message || 'Failed to send' });
@@ -73,20 +73,6 @@ function SendMessage({ branchId, onSent }) {
         <div className={`text-sm px-4 py-3 rounded-lg mb-4 ${msg.type === 'success' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>{msg.text}</div>
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">To</label>
-            <input type="text" value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} placeholder="Phone or email" required className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none">
-              <option value="sms">SMS</option>
-              <option value="email">Email</option>
-              <option value="whatsapp">WhatsApp</option>
-            </select>
-          </div>
-        </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
           <input type="text" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} required className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 outline-none" />
@@ -113,26 +99,24 @@ function MessageHistory({ messages }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-gray-500">
-                <th className="px-4 py-3 font-medium">Date</th>
-                <th className="px-4 py-3 font-medium">To</th>
+                <th className="px-4 py-3 font-medium">Date &amp; time stamp</th>
+                <th className="px-4 py-3 font-medium">Send by ID</th>
                 <th className="px-4 py-3 font-medium">Subject</th>
-                <th className="px-4 py-3 font-medium">Type</th>
-                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Message</th>
+                <th className="px-4 py-3 font-medium">Action by Team Genie</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {messages.map((m) => (
                 <tr key={m._id}>
-                  <td className="px-4 py-3">{new Date(m.createdAt).toLocaleDateString()}</td>
-                  <td className="px-4 py-3">{m.to}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{new Date(m.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-3">{m.partner?.vendorCode || '--'}</td>
                   <td className="px-4 py-3">{m.subject}</td>
-                  <td className="px-4 py-3 capitalize">{m.type}</td>
+                  <td className="max-w-md whitespace-pre-wrap px-4 py-3">{m.body}</td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      m.status === 'delivered' ? 'bg-green-50 text-green-600' :
-                      m.status === 'failed' ? 'bg-red-50 text-red-600' :
-                      'bg-blue-50 text-blue-600'
-                    }`}>{m.status}</span>
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                      {m.actionByTeamGenie || 'Pending'}
+                    </span>
                   </td>
                 </tr>
               ))}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useBranch } from '../context/BranchContext';
 import api from '../api/axios';
 
@@ -229,10 +229,105 @@ function ExpenseMonthComparison({ expenses }) {
 }
 
 function ReviewHistory({ expenses, onEdit }) {
+  const [filters, setFilters] = useState({
+    search: '',
+    fromDate: '',
+    toDate: '',
+    category: '',
+    paymentMode: '',
+    status: '',
+  });
+
+  const filteredExpenses = useMemo(() => {
+    const searchTerm = filters.search.trim().toLowerCase();
+    const fromDate = filters.fromDate ? new Date(`${filters.fromDate}T00:00:00`) : null;
+    const toDate = filters.toDate ? new Date(`${filters.toDate}T23:59:59.999`) : null;
+
+    return expenses.filter((expense) => {
+      const expenseDate = new Date(expense.date);
+      const matchesSearch = !searchTerm || [
+        expense.category,
+        expense.subCategory,
+        expense.description,
+        expense.amount,
+      ].some((value) => String(value || '').toLowerCase().includes(searchTerm));
+
+      return matchesSearch
+        && (!fromDate || expenseDate >= fromDate)
+        && (!toDate || expenseDate <= toDate)
+        && (!filters.category || expense.category === filters.category)
+        && (!filters.paymentMode || expense.paymentMode === filters.paymentMode)
+        && (!filters.status || expense.status === filters.status);
+    });
+  }, [expenses, filters]);
+
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
+  const clearFilters = () => setFilters({
+    search: '',
+    fromDate: '',
+    toDate: '',
+    category: '',
+    paymentMode: '',
+    status: '',
+  });
+
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+      <div className="border-b border-gray-100 bg-gray-50/60 p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-gray-800">Filter Expense History</h2>
+          <button type="button" onClick={clearFilters} className="text-sm font-medium text-orange-600 hover:text-orange-700">
+            Clear filters
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <input
+            type="search"
+            value={filters.search}
+            onChange={(e) => updateFilter('search', e.target.value)}
+            placeholder="Search expenses"
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+          />
+          <label className="relative">
+            <span className="absolute left-3 top-1 text-[10px] font-medium uppercase tracking-wide text-gray-400">From date</span>
+            <input
+              type="date"
+              value={filters.fromDate}
+              onChange={(e) => updateFilter('fromDate', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 pb-1.5 pt-4 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+            />
+          </label>
+          <label className="relative">
+            <span className="absolute left-3 top-1 text-[10px] font-medium uppercase tracking-wide text-gray-400">To date</span>
+            <input
+              type="date"
+              value={filters.toDate}
+              min={filters.fromDate}
+              onChange={(e) => updateFilter('toDate', e.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 pb-1.5 pt-4 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+            />
+          </label>
+          <select value={filters.category} onChange={(e) => updateFilter('category', e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="">All categories</option>
+            {CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+          </select>
+          <select value={filters.paymentMode} onChange={(e) => updateFilter('paymentMode', e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="">All payments</option>
+            {PAYMENT_MODES.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+          </select>
+          <select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm capitalize outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+      </div>
+
       {expenses.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No expenses found</p>
+      ) : filteredExpenses.length === 0 ? (
+        <p className="py-8 text-center text-sm text-gray-400">No expenses match these filters</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -247,7 +342,7 @@ function ReviewHistory({ expenses, onEdit }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {expenses.map((exp) => (
+              {filteredExpenses.map((exp) => (
                 <tr key={exp._id}>
                   <td className="px-4 py-3">{new Date(exp.date).toLocaleDateString()}</td>
                   <td className="px-4 py-3">{exp.category}</td>

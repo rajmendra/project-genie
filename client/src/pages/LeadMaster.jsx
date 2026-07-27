@@ -10,7 +10,6 @@ import {
   HiOutlineDocumentText,
   HiOutlineSearch,
   HiOutlineDownload,
-  HiOutlineFilter,
   HiOutlineArrowRight,
 } from 'react-icons/hi';
 
@@ -494,6 +493,7 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
   const [search, setSearch] = useState('');
   const [messageMode, setMessageMode] = useState('');
   const [messageType, setMessageType] = useState('');
+  const [showTemplatePreview, setShowTemplatePreview] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customMessage, setCustomMessage] = useState('');
   const [filterStage, setFilterStage] = useState('');
@@ -630,6 +630,14 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
                   ))}
                 </select>
               </Field>
+              <button
+                type="button"
+                disabled={!messageType || customMode}
+                onClick={() => setShowTemplatePreview(true)}
+                className="text-left text-sm font-medium text-blue-600 underline underline-offset-2 disabled:cursor-not-allowed disabled:text-gray-400"
+              >
+                Click here for preview
+              </button>
               <button type="button" disabled={!canSendTemplate || sending} onClick={handleTemplateSend} className="w-full bg-yellow-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:cursor-not-allowed disabled:opacity-50">
                 Send to Selected
               </button>
@@ -659,9 +667,6 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
             <div className="flex gap-2">
               <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:border-green-300 hover:text-green-600">
                 <HiOutlineDownload className="h-5 w-5" /> CSV
-              </button>
-              <button type="button" className="inline-flex items-center gap-2 border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700">
-                <HiOutlineFilter className="h-5 w-5" /> Filter
               </button>
             </div>
           </div>
@@ -708,6 +713,10 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
         </div>
 
         <div className="border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 px-4 py-3 text-sm font-bold text-gray-900">Filter</div>
+          <button type="button" onClick={() => setFilterStage('')} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${!filterStage ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
+            All Leads
+          </button>
           {FOLLOW_UP_FILTERS.map((item, index) => (
             <button key={`${item}-${index}`} type="button" onClick={() => setFilterStage(filterStage === item ? '' : item)} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${filterStage === item ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
               {item}
@@ -715,6 +724,18 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
           ))}
         </div>
       </div>
+
+      {showTemplatePreview && selectedTemplate && (
+        <Modal title={`${selectedTemplate.label} Preview`} onClose={() => setShowTemplatePreview(false)}>
+          <div className="whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm leading-6 text-gray-700">
+            {buildMessage({
+              templateKey: messageType,
+              clientName: selectedLeads[0]?.leadName || '{ClientName}',
+              gymName,
+            })}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

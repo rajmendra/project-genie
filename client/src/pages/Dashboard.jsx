@@ -1,13 +1,12 @@
-import { useState, useEffect } from 'react';
+import { createElement, useState, useEffect } from 'react';
 import { useBranch } from '../context/BranchContext';
-import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import {
   HiOutlineCurrencyRupee, HiOutlineUsers, HiOutlineCalendar,
   HiOutlineBell, HiOutlineTrendingUp, HiOutlineClipboardCheck,
 } from 'react-icons/hi';
 
-function StatCard({ icon: Icon, label, value, color }) {
+function StatCard({ Icon, label, value, color }) {
   return (
     <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
       <div className="flex items-center justify-between">
@@ -16,7 +15,7 @@ function StatCard({ icon: Icon, label, value, color }) {
           <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
         </div>
         <div className={`w-12 h-12 ${color} rounded-xl flex items-center justify-center`}>
-          <Icon className="w-6 h-6 text-white" />
+          {createElement(Icon, { className: 'w-6 h-6 text-white' })}
         </div>
       </div>
     </div>
@@ -24,9 +23,9 @@ function StatCard({ icon: Icon, label, value, color }) {
 }
 
 export default function Dashboard() {
-  const { partner } = useAuth();
   const { selectedBranch } = useBranch();
   const [walletBalance, setWalletBalance] = useState(0);
+  const [leadStats, setLeadStats] = useState(null);
   const [showLowBalanceModal, setShowLowBalanceModal] = useState(false);
 
   useEffect(() => {
@@ -38,6 +37,9 @@ export default function Dashboard() {
           if (total < 1000) setShowLowBalanceModal(true);
         })
         .catch(() => {});
+      api.get('/leads/stats', { params: { branch: selectedBranch._id } })
+        .then(({ data }) => setLeadStats(data))
+        .catch(() => setLeadStats(null));
     }
   }, [selectedBranch]);
 
@@ -49,12 +51,12 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={HiOutlineCurrencyRupee} label="Wallet Balance" value={`₹${walletBalance.toLocaleString()}`} color="bg-orange-500" />
-        <StatCard icon={HiOutlineUsers} label="Active Members" value="--" color="bg-blue-500" />
-        <StatCard icon={HiOutlineCalendar} label="Today's Sessions" value="--" color="bg-green-500" />
-        <StatCard icon={HiOutlineBell} label="Notifications" value="--" color="bg-purple-500" />
-        <StatCard icon={HiOutlineTrendingUp} label="Monthly Revenue" value="--" color="bg-indigo-500" />
-        <StatCard icon={HiOutlineClipboardCheck} label="Pending Tasks" value="--" color="bg-rose-500" />
+        <StatCard Icon={HiOutlineCurrencyRupee} label="Wallet Balance" value={`₹${walletBalance.toLocaleString()}`} color="bg-orange-500" />
+        <StatCard Icon={HiOutlineUsers} label="Total Leads" value={leadStats?.totalLeads ?? '--'} color="bg-blue-500" />
+        <StatCard Icon={HiOutlineCalendar} label="Today's Follow-ups" value={leadStats?.todayFollowUps ?? '--'} color="bg-green-500" />
+        <StatCard Icon={HiOutlineBell} label="Overdue Follow-ups" value={leadStats?.overdueFollowUps ?? '--'} color="bg-purple-500" />
+        <StatCard Icon={HiOutlineTrendingUp} label="Monthly Collection" value={leadStats ? `₹${leadStats.monthlyCollection.toLocaleString()}` : '--'} color="bg-indigo-500" />
+        <StatCard Icon={HiOutlineClipboardCheck} label="Conversion Rate" value={leadStats ? `${leadStats.conversionRate}%` : '--'} color="bg-rose-500" />
       </div>
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
@@ -107,7 +109,9 @@ function RushController({ branchId }) {
     try {
       await api.patch(`/sessions/${id}/action`, { action });
       setSessions((prev) => prev.filter((s) => s._id !== id));
-    } catch {}
+    } catch {
+      setSessions((prev) => prev);
+    }
   };
 
   return (

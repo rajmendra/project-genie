@@ -3,7 +3,7 @@ import { useBranch } from '../../context/BranchContext';
 import api from '../../api/axios';
 
 export default function ViewBalance() {
-  const { selectedBranch, branches } = useBranch();
+  const { selectedBranch } = useBranch();
   const [wallets, setWallets] = useState([]);
 
   useEffect(() => {
@@ -11,8 +11,6 @@ export default function ViewBalance() {
       .then(({ data }) => setWallets(data))
       .catch(() => {});
   }, []);
-
-  const currentWallet = wallets.find((w) => w.branch?._id === selectedBranch?._id);
 
   return (
     <div className="space-y-6">

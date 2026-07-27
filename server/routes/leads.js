@@ -17,7 +17,7 @@ const startOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getM
 const endOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
 
 const greetingTemplate = ({ leadName, gymName }) => (
-  `Hello ${leadName} !! Thank you for your interest in ${gymName}. Your inquiry has been received and our team will contact you shortly.\n\nPowered by The Genie Fit App\n— Genie connecting your destiny to the world’s finest fitness gyms, trainers, and wellness services.\nDownload Now on the Play Store & the App Store`
+  `Hello ${leadName}, thank you for your interest in ${gymName}. We have received your enquiry and our team will contact you shortly with the details.\n\nPowered by The Genie Fit App\n— Connecting your journey to the world’s finest fitness gyms, trainers, and wellness services.\n\nAvailable now on the Play Store & App Store`
 );
 
 const getFollowUpFilter = (bucket) => {
@@ -118,12 +118,18 @@ router.get('/stats', protect, async (req, res) => {
     if (branch) base.branch = branch;
     const today = { ...base, ...getFollowUpFilter('today') };
     const upcoming = { ...base, ...getFollowUpFilter('upcoming') };
-    const overdue = { ...base, ...getFollowUpFilter('overdue') };
+    const now = new Date();
+    const todayOverdue = {
+      ...base,
+      status: 'active',
+      followUpDate: { $gte: startOfDay(now), $lt: endOfDay(now) },
+      followUpTime: { $lt: now.toTimeString().slice(0, 5) },
+    };
     const [totalLeads, todayFollowUps, upcomingFollowUps, overdueFollowUps, enrollments, disqualified, admissions] = await Promise.all([
       Lead.countDocuments(base),
       Lead.countDocuments(today),
       Lead.countDocuments(upcoming),
-      Lead.countDocuments(overdue),
+      Lead.countDocuments(todayOverdue),
       Lead.countDocuments({ ...base, status: 'enrolled' }),
       Lead.countDocuments({ ...base, stage: 'Disqualified' }),
       Admission.find(base),

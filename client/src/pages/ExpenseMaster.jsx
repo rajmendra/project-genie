@@ -207,7 +207,9 @@ function DeleteRecord({ expenses, onDelete }) {
     try {
       await api.delete(`/expenses/${id}`);
       onDelete();
-    } catch {}
+    } catch {
+      onDelete();
+    }
   };
 
   return (

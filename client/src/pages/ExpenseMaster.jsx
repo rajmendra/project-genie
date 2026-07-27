@@ -45,7 +45,12 @@ export default function ExpenseMaster() {
         ))}
       </div>
 
-      {activeTab === 'add' && <AddExpenseForm branchId={selectedBranch?._id} onSuccess={fetchExpenses} />}
+      {activeTab === 'add' && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)] xl:items-stretch">
+          <AddExpenseForm branchId={selectedBranch?._id} onSuccess={fetchExpenses} />
+          <ExpenseMonthComparison expenses={expenses} />
+        </div>
+      )}
       {activeTab === 'review' && (
         <ReviewHistory
           expenses={expenses}
@@ -110,7 +115,7 @@ function AddExpenseForm({ branchId, onSuccess }) {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 max-w-lg">
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
       {msg.text && (
         <div className={`text-sm px-4 py-3 rounded-lg mb-4 ${msg.type === 'success' ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>{msg.text}</div>
       )}
@@ -152,6 +157,73 @@ function AddExpenseForm({ branchId, onSuccess }) {
           {loading ? 'Adding...' : 'Add Expense'}
         </button>
       </form>
+    </div>
+  );
+}
+
+function ExpenseMonthComparison({ expenses }) {
+  const now = new Date();
+  const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+  const totalBetween = (start, end) => expenses.reduce((total, expense) => {
+    const expenseDate = new Date(expense.date);
+    return expenseDate >= start && expenseDate < end ? total + Number(expense.amount || 0) : total;
+  }, 0);
+
+  const currentTotal = totalBetween(currentMonthStart, nextMonthStart);
+  const previousTotal = totalBetween(previousMonthStart, currentMonthStart);
+  const highestTotal = Math.max(currentTotal, previousTotal, 1);
+  const monthLabel = (date) => date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const formatAmount = (amount) => `₹${amount.toLocaleString()}`;
+
+  const bars = [
+    {
+      label: monthLabel(previousMonthStart),
+      shortLabel: 'Last month',
+      total: previousTotal,
+      color: 'bg-orange-300',
+    },
+    {
+      label: monthLabel(currentMonthStart),
+      shortLabel: 'Current month',
+      total: currentTotal,
+      color: 'bg-orange-500',
+    },
+  ];
+
+  return (
+    <div className="flex min-h-[430px] flex-col rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+      <div>
+        <h2 className="text-base font-semibold text-gray-900">Monthly Expense Comparison</h2>
+        <p className="mt-1 text-sm text-gray-500">Current month versus last month</p>
+      </div>
+
+      <div className="mt-8 grid flex-1 grid-cols-2 items-end gap-8 border-b border-gray-200 px-4">
+        {bars.map((bar) => {
+          const height = bar.total === 0 ? 8 : Math.max((bar.total / highestTotal) * 100, 12);
+          return (
+            <div key={bar.shortLabel} className="flex h-full min-h-64 flex-col items-center justify-end">
+              <div className="mb-2 text-center text-lg font-bold text-gray-900">{formatAmount(bar.total)}</div>
+              <div
+                className={`w-full max-w-28 rounded-t-xl ${bar.color} transition-all`}
+                style={{ height: `${height}%` }}
+                title={`${bar.label}: ${formatAmount(bar.total)}`}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-8 px-4 pt-4 text-center">
+        {bars.map((bar) => (
+          <div key={bar.label}>
+            <p className="text-sm font-semibold text-gray-800">{bar.shortLabel}</p>
+            <p className="mt-1 text-xs text-gray-500">{bar.label}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

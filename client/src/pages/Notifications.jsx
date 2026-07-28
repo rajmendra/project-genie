@@ -17,7 +17,18 @@ export default function Notifications() {
   }, [selectedBranch, activeTab]);
 
   const markRead = async (id) => {
-    await api.patch(`/notifications/${id}/read`).catch(() => {});
+    try {
+      await api.patch(`/notifications/${id}/read`);
+      setNotifications((current) => current.map((notification) => (
+        notification._id === id ? { ...notification, isRead: true } : notification
+      )));
+      setSelectedNotif((current) => (
+        current?._id === id ? { ...current, isRead: true } : current
+      ));
+      window.dispatchEvent(new Event('notifications-updated'));
+    } catch {
+      // Keep the notification readable even if the status update fails.
+    }
   };
 
   const tabs = [

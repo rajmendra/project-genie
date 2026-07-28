@@ -19,7 +19,10 @@ router.get('/', protect, async (req, res) => {
 
 router.get('/:id', protect, async (req, res) => {
   try {
-    const notification = await Notification.findById(req.params.id).populate('branch');
+    const notification = await Notification.findOne({
+      _id: req.params.id,
+      partner: req.partner._id,
+    }).populate('branch');
     if (!notification) return res.status(404).json({ message: 'Not found' });
     res.json(notification);
   } catch (error) {
@@ -29,9 +32,12 @@ router.get('/:id', protect, async (req, res) => {
 
 router.patch('/:id/read', protect, async (req, res) => {
   try {
-    const notification = await Notification.findByIdAndUpdate(
-      req.params.id, { isRead: true }, { new: true }
+    const notification = await Notification.findOneAndUpdate(
+      { _id: req.params.id, partner: req.partner._id },
+      { isRead: true },
+      { new: true }
     );
+    if (!notification) return res.status(404).json({ message: 'Not found' });
     res.json(notification);
   } catch (error) {
     res.status(400).json({ message: error.message });

@@ -29,7 +29,7 @@ router.post('/', protect, async (req, res) => {
 
 router.put('/:id', protect, async (req, res) => {
   try {
-    const expense = await Expense.findById(req.params.id);
+    const expense = await Expense.findOne({ _id: req.params.id, partner: req.partner._id });
     if (!expense) return res.status(404).json({ message: 'Expense not found' });
     const historyEntry = {
       previousAmount: expense.amount,
@@ -49,7 +49,7 @@ router.put('/:id', protect, async (req, res) => {
 
 router.delete('/:id', protect, async (req, res) => {
   try {
-    const expense = await Expense.findById(req.params.id);
+    const expense = await Expense.findOne({ _id: req.params.id, partner: req.partner._id });
     if (!expense) return res.status(404).json({ message: 'Expense not found' });
     expense.status = 'deleted';
     await expense.save();

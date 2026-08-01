@@ -2,15 +2,20 @@ import mongoose from 'mongoose';
 
 export const LEAD_STAGES = [
   'New Lead',
-  'Contacted',
+  'Follow-Up',
   'Interested',
-  'Prospect - Follow-up Required',
-  'Did Not Pick',
-  'Switched Off / Out of Network',
   'Not Interested',
-  'Disqualified',
-  'Admission Discussion',
-  'Successful Enrolled',
+  'Enrolled',
+  'Closed and lost',
+  'Call Back Later',
+  'Ringing but No Answer',
+  'Call Busy',
+  'Switched Off',
+  'Wrong number',
+  'Joined Another Gym',
+  'Enrolled and proceeded',
+  'Need time to think',
+  'Budget Issue',
 ];
 
 export const INITIAL_INTEREST_LEVELS = [
@@ -23,6 +28,7 @@ export const INITIAL_INTEREST_LEVELS = [
 const followUpSchema = new mongoose.Schema({
   stage: { type: String, enum: LEAD_STAGES, required: true },
   remark: { type: String, required: true },
+  comment: { type: String, trim: true },
   nextFollowUpDate: { type: Date },
   nextFollowUpTime: { type: String },
   createdBy: { type: String },

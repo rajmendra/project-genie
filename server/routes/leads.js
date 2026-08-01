@@ -11,7 +11,8 @@ const router = Router();
 
 const SMS_CHARGE = Number(process.env.SMS_CHARGE || 1);
 const WHATSAPP_CHARGE = Number(process.env.WHATSAPP_CHARGE || 2);
-const CLOSED_STAGES = ['Not Interested', 'Disqualified'];
+const CLOSED_STAGES = ['Not Interested', 'Closed and lost', 'Wrong number', 'Joined Another Gym'];
+const ENROLLED_STAGES = ['Enrolled', 'Enrolled and proceeded'];
 
 const startOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 const endOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
@@ -211,22 +212,24 @@ router.post('/', protect, async (req, res) => {
 
 router.patch('/:id/follow-up', protect, async (req, res) => {
   try {
-    const { stage, remark, nextFollowUpDate, nextFollowUpTime } = req.body;
+    const { stage, remark, comment, nextFollowUpDate, nextFollowUpTime } = req.body;
     const lead = await Lead.findOne({ _id: req.params.id, partner: req.partner._id });
     if (!lead) return res.status(404).json({ message: 'Lead not found' });
 
     lead.stage = stage;
     lead.lastRemark = remark;
-    lead.followUps.push({ stage, remark, nextFollowUpDate, nextFollowUpTime, createdBy: req.partner.name });
+    lead.followUps.push({ stage, remark, comment, nextFollowUpDate, nextFollowUpTime, createdBy: req.partner.name });
 
-    if (stage === 'Successful Enrolled') {
+    if (ENROLLED_STAGES.includes(stage)) {
       lead.status = 'enrolled';
     } else if (CLOSED_STAGES.includes(stage)) {
       lead.status = 'closed';
-    } else if (nextFollowUpDate && nextFollowUpTime) {
+    } else {
       lead.status = 'active';
-      lead.followUpDate = nextFollowUpDate;
-      lead.followUpTime = nextFollowUpTime;
+      if (nextFollowUpDate && nextFollowUpTime) {
+        lead.followUpDate = nextFollowUpDate;
+        lead.followUpTime = nextFollowUpTime;
+      }
     }
 
     await lead.save();
@@ -270,7 +273,7 @@ router.post('/:id/admission', protect, async (req, res) => {
       paymentMode: admission.paymentMode,
     });
 
-    lead.stage = 'Successful Enrolled';
+    lead.stage = 'Enrolled and proceeded';
     lead.status = 'enrolled';
     lead.lastRemark = 'Admission Taken / Membership Taken';
     await lead.save();

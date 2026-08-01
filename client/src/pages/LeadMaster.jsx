@@ -15,15 +15,20 @@ import {
 
 const STAGES = [
   'New Lead',
-  'Contacted',
+  'Follow-Up',
   'Interested',
-  'Prospect - Follow-up Required',
-  'Did Not Pick',
-  'Switched Off / Out of Network',
   'Not Interested',
-  'Disqualified',
-  'Admission Discussion',
-  'Successful Enrolled',
+  'Enrolled',
+  'Closed and lost',
+  'Call Back Later',
+  'Ringing but No Answer',
+  'Call Busy',
+  'Switched Off',
+  'Wrong number',
+  'Joined Another Gym',
+  'Enrolled and proceeded',
+  'Need time to think',
+  'Budget Issue',
 ];
 
 const BUCKETS = [
@@ -35,12 +40,14 @@ const BUCKETS = [
 ];
 
 const needsNextFollowUp = new Set([
-  'Prospect - Follow-up Required',
-  'Did Not Pick',
-  'Switched Off / Out of Network',
-  'Contacted',
+  'Follow-Up',
   'Interested',
-  'Admission Discussion',
+  'Call Back Later',
+  'Ringing but No Answer',
+  'Call Busy',
+  'Switched Off',
+  'Need time to think',
+  'Budget Issue',
 ]);
 
 const INITIAL_INTEREST_OPTIONS = [
@@ -96,6 +103,7 @@ const MESSAGE_TEMPLATES = [
 ];
 
 const FOLLOW_UP_FILTERS = [
+  'New Lead',
   'Follow-Up',
   'Interested',
   'Not Interested',
@@ -107,11 +115,22 @@ const FOLLOW_UP_FILTERS = [
   'Switched Off',
   'Wrong number',
   'Joined Another Gym',
-  'Not Interested',
   'Enrolled and proceeded',
   'Need time to think',
   'Budget Issue',
 ];
+
+const LEGACY_STAGE_MAP = {
+  Contacted: 'Follow-Up',
+  'Prospect - Follow-up Required': 'Follow-Up',
+  'Did Not Pick': 'Ringing but No Answer',
+  'Switched Off / Out of Network': 'Switched Off',
+  Disqualified: 'Closed and lost',
+  'Admission Discussion': 'Interested',
+  'Successful Enrolled': 'Enrolled and proceeded',
+};
+
+const currentStage = (stage) => LEGACY_STAGE_MAP[stage] || stage || 'New Lead';
 
 const buildMessage = ({ templateKey = 'new-lead', clientName = '{ClientName}', gymName = '{GymName}' } = {}) => {
   const template = MESSAGE_TEMPLATES.find((item) => item.key === templateKey) || MESSAGE_TEMPLATES[0];
@@ -144,6 +163,7 @@ export default function LeadMaster() {
   const [leads, setLeads] = useState([]);
   const [stats, setStats] = useState(null);
   const [selectedLead, setSelectedLead] = useState(null);
+  const [historyLead, setHistoryLead] = useState(null);
   const [admissionLead, setAdmissionLead] = useState(null);
 
   const fetchLeads = () => {
@@ -229,7 +249,7 @@ export default function LeadMaster() {
               </button>
             ))}
           </div>
-          <LeadTable leads={leads} bucket={bucket} onAction={setSelectedLead} onAdmission={setAdmissionLead} />
+          <LeadTable leads={leads} bucket={bucket} onAction={setSelectedLead} onHistory={setHistoryLead} onAdmission={setAdmissionLead} />
         </div>
       )}
 
@@ -245,13 +265,22 @@ export default function LeadMaster() {
       {selectedLead && (
         <FollowUpModal
           lead={selectedLead}
+          createdBy={partner?.vendorCode || partner?.name || '--'}
           onClose={() => setSelectedLead(null)}
           onSuccess={(lead) => {
             setSelectedLead(null);
-            if (lead.stage === 'Successful Enrolled') setAdmissionLead(lead);
+            if (['Enrolled', 'Enrolled and proceeded'].includes(lead.stage)) setAdmissionLead(lead);
             fetchLeads();
             fetchStats();
           }}
+        />
+      )}
+
+      {historyLead && (
+        <HistoryModal
+          lead={historyLead}
+          createdBy={partner?.vendorCode || partner?.name || '--'}
+          onClose={() => setHistoryLead(null)}
         />
       )}
 
@@ -417,7 +446,7 @@ function AddLeadForm({ branchId, onSuccess }) {
   );
 }
 
-function LeadTable({ leads, bucket, onAction, onAdmission }) {
+function LeadTable({ leads, bucket, onAction, onHistory, onAdmission }) {
   if (leads.length === 0) {
     return <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center text-sm text-gray-400">No leads found</div>;
   }
@@ -442,7 +471,7 @@ function LeadTable({ leads, bucket, onAction, onAdmission }) {
             {leads.map((lead) => (
               <tr key={lead._id} className={bucket === 'overdue' ? 'bg-red-50/40' : ''}>
                 <td className="px-4 py-3">
-                  <button onClick={() => onAction(lead)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-orange-50 text-orange-600 hover:bg-orange-100" aria-label={`View history for ${lead.leadName}`}>
+                  <button onClick={() => onHistory(lead)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-orange-50 text-orange-600 hover:bg-orange-100" aria-label={`View history for ${lead.leadName}`}>
                     <HiOutlineDocumentText className="h-4 w-4" />
                   </button>
                 </td>
@@ -467,17 +496,16 @@ function LeadTable({ leads, bucket, onAction, onAdmission }) {
                 </td>
                 <td className="px-4 py-3 text-gray-500">{lead.email || '--'}</td>
                 <td className="px-4 py-3">
-                  {lead.status === 'enrolled' ? (
-                    <button onClick={() => onAdmission(lead)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-green-50 text-green-600 hover:bg-green-100" aria-label={`Admission for ${lead.leadName}`}>
-                      <HiOutlineArrowRight className="h-4 w-4" />
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => onAction(lead)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-100" aria-label={`Action for ${lead.leadName}`}>
+                      Action <HiOutlineArrowRight className="h-4 w-4" />
                     </button>
-                  ) : lead.status === 'closed' ? (
-                    <span className="text-xs text-gray-400">Closed</span>
-                  ) : (
-                    <button onClick={() => onAction(lead)} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100" aria-label={`Action for ${lead.leadName}`}>
-                      <HiOutlineArrowRight className="h-4 w-4" />
-                    </button>
-                  )}
+                    {lead.status === 'enrolled' && (
+                      <button onClick={() => onAdmission(lead)} className="inline-flex items-center gap-1 rounded-lg bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-600 hover:bg-green-100" aria-label={`Admission for ${lead.leadName}`}>
+                        Admission <HiOutlineArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -497,6 +525,7 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
   const [customMode, setCustomMode] = useState(false);
   const [customMessage, setCustomMessage] = useState('');
   const [filterStage, setFilterStage] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -509,10 +538,10 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
         lead.whatsappNumber,
         lead.email,
         lead.source,
-        lead.stage,
+        currentStage(lead.stage),
         lead.lastRemark,
       ].some((value) => String(value || '').toLowerCase().includes(query));
-      const matchesStage = !filterStage || lead.stage === filterStage || lead.status === filterStage.toLowerCase();
+      const matchesStage = !filterStage || currentStage(lead.stage) === filterStage || lead.status === filterStage.toLowerCase();
       return matchesSearch && matchesStage;
     });
   }, [leads, search, filterStage]);
@@ -594,7 +623,7 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
       lead.phoneNumber || '',
       lead.whatsappNumber || '',
       lead.email || '',
-      lead.stage || '',
+      currentStage(lead.stage),
       lead.lastRemark || lead.remark || '',
     ]);
     const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\n');
@@ -702,7 +731,7 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
                     <td className="px-3 py-3">{lead.phoneNumber}</td>
                     <td className="px-3 py-3">{lead.whatsappNumber}</td>
                     <td className="px-3 py-3">{lead.email || '--'}</td>
-                    <td className="px-3 py-3"><Badge tone={lead.status === 'enrolled' ? 'green' : lead.status === 'closed' ? 'red' : 'orange'}>{lead.stage}</Badge></td>
+                    <td className="px-3 py-3"><Badge tone={lead.status === 'enrolled' ? 'green' : lead.status === 'closed' ? 'red' : 'orange'}>{currentStage(lead.stage)}</Badge></td>
                     <td className="px-3 py-3 max-w-56 truncate text-gray-500">{lead.lastRemark || lead.remark || '--'}</td>
                   </tr>
                 ))}
@@ -712,16 +741,28 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
           </div>
         </div>
 
-        <div className="border border-gray-200 bg-white">
-          <div className="border-b border-gray-200 px-4 py-3 text-sm font-bold text-gray-900">Filter</div>
-          <button type="button" onClick={() => setFilterStage('')} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${!filterStage ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
-            All Leads
+        <div className="relative self-start">
+          <button
+            type="button"
+            onClick={() => setShowFilters((open) => !open)}
+            aria-expanded={showFilters}
+            className="flex w-full items-center justify-between border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-900 hover:border-orange-300"
+          >
+            <span>{filterStage || 'Filter'}</span>
+            <span className={`text-gray-400 transition-transform ${showFilters ? 'rotate-180' : ''}`}>⌄</span>
           </button>
-          {FOLLOW_UP_FILTERS.map((item, index) => (
-            <button key={`${item}-${index}`} type="button" onClick={() => setFilterStage(filterStage === item ? '' : item)} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${filterStage === item ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
-              {item}
-            </button>
-          ))}
+          {showFilters && (
+            <div className="absolute right-0 z-20 mt-1 max-h-[420px] w-full min-w-[260px] overflow-y-auto border border-gray-200 bg-white shadow-lg">
+              <button type="button" onClick={() => { setFilterStage(''); setShowFilters(false); }} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${!filterStage ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
+                All Leads
+              </button>
+              {FOLLOW_UP_FILTERS.map((item, index) => (
+                <button key={`${item}-${index}`} type="button" onClick={() => { setFilterStage(item); setShowFilters(false); }} className={`block w-full border-b border-gray-100 px-4 py-3 text-left text-sm ${filterStage === item ? 'bg-orange-50 text-orange-600' : 'text-gray-600 hover:bg-gray-50'}`}>
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -740,12 +781,13 @@ function LeadsDataMore({ leads, partner, gymName, branchId }) {
   );
 }
 
-function FollowUpModal({ lead, onClose, onSuccess }) {
+function FollowUpModal({ lead, createdBy, onClose, onSuccess }) {
   const [form, setForm] = useState({
-    stage: lead.stage,
+    stage: currentStage(lead.stage),
     remark: '',
     nextFollowUpDate: addDays(1),
     nextFollowUpTime: lead.followUpTime || '10:00',
+    comment: '',
   });
   const [loading, setLoading] = useState(false);
   const requiresNext = useMemo(() => needsNextFollowUp.has(form.stage), [form.stage]);
@@ -767,18 +809,28 @@ function FollowUpModal({ lead, onClose, onSuccess }) {
   };
 
   return (
-    <Modal title={`Follow-up: ${lead.leadName}`} onClose={onClose}>
+    <Modal title={`Follow-up Action: ${lead.leadName}`} onClose={onClose} wide>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Stage">
-          <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} className={inputClass}>
-            {STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
-          </select>
-        </Field>
-        <Field label="Remark">
-          <textarea value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} required rows={3} className={`${inputClass} resize-none`} />
-        </Field>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm md:grid-cols-2">
+          <HistoryValue label="Created By" value={createdBy} />
+          <HistoryValue label="Created Date & Time" value={formatDateTime(lead.createdAt)} />
+          <HistoryValue label="Lead Source" value={lead.source || '--'} />
+          <HistoryValue label="Initial Interest" value={lead.initialInterest || '--'} />
+          <div className="md:col-span-2"><HistoryValue label="Remarks" value={lead.remark || '--'} /></div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field label="Follow-up Stage">
+            <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })} className={inputClass}>
+              <option value="" disabled>Select follow-up stage</option>
+              {STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+            </select>
+          </Field>
+          <Field label="Follow-up Remark">
+            <input value={form.remark} onChange={(e) => setForm({ ...form, remark: e.target.value })} required className={inputClass} />
+          </Field>
+        </div>
         {requiresNext && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Next Follow-up Date">
               <input type="date" value={form.nextFollowUpDate} onChange={(e) => setForm({ ...form, nextFollowUpDate: e.target.value })} required className={inputClass} />
             </Field>
@@ -787,12 +839,66 @@ function FollowUpModal({ lead, onClose, onSuccess }) {
             </Field>
           </div>
         )}
+        <Field label="Comment">
+          <textarea value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} rows={2} className={`${inputClass} resize-none`} />
+        </Field>
         <button disabled={loading} className="w-full inline-flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg transition disabled:opacity-50">
           <HiOutlineClipboardCheck className="w-5 h-5" />
-          {form.stage === 'Successful Enrolled' ? 'Next' : 'Submit'}
+          {['Enrolled', 'Enrolled and proceeded'].includes(form.stage) ? 'Next' : 'Submit'}
         </button>
       </form>
     </Modal>
+  );
+}
+
+function HistoryModal({ lead, createdBy, onClose }) {
+  const history = [...(lead.followUps || [])]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+  return (
+    <Modal title={`Lead History: ${lead.leadName}`} onClose={onClose} wide>
+      <div className="overflow-hidden rounded-lg border border-gray-200 text-sm">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-2 bg-gray-50 px-5 py-4 md:grid-cols-2">
+          <HistoryValue label="Created By" value={createdBy} />
+          <HistoryValue label="Created Date & Time" value={formatDateTime(lead.createdAt)} />
+          <HistoryValue label="Lead Source" value={lead.source || '--'} />
+          <HistoryValue label="Initial Interest" value={lead.initialInterest || '--'} />
+          <div className="md:col-span-2">
+            <HistoryValue label="Remarks" value={lead.remark || '--'} />
+          </div>
+        </div>
+
+        <h4 className="border-y border-gray-200 bg-white px-5 py-3 text-center text-lg font-bold text-gray-900">History</h4>
+
+        {history.length > 0 ? history.map((item, index) => (
+          <div key={item._id || `${item.createdAt}-${index}`} className="border-b border-gray-200 px-5 py-4 last:border-b-0">
+            <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
+              <HistoryValue label="Follow-up Stage" value={item.stage || '--'} />
+              <HistoryValue label="Follow-up Remark" value={item.remark || '--'} />
+              <HistoryValue label="Next Follow-up Date" value={formatDate(item.nextFollowUpDate)} />
+              <HistoryValue label="Next Follow-up Time" value={item.nextFollowUpTime || '--'} />
+              <div className="md:col-span-2">
+                <HistoryValue label="Comment" value={item.comment || '--'} />
+              </div>
+            </div>
+            <p className="mt-3 text-right text-xs italic text-gray-500">
+              {item.createdBy || '--'} / {formatDateTime(item.createdAt)}
+            </p>
+          </div>
+        )) : (
+          <div className="px-5 py-8 text-center text-sm text-gray-400">No follow-up history yet</div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function HistoryValue({ label, value }) {
+  return (
+    <p className="flex min-w-0 gap-2">
+      <span className="shrink-0 font-medium text-gray-600">{label}:</span>
+      <span className="min-w-0 break-words text-gray-900">{value}</span>
+    </p>
   );
 }
 
@@ -906,6 +1012,11 @@ const inputClass = 'w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm
 function formatDateTime(value) {
   if (!value) return '--';
   return new Date(value).toLocaleString();
+}
+
+function formatDate(value) {
+  if (!value) return '--';
+  return new Date(value).toLocaleDateString('en-GB');
 }
 
 function overdueText(lead) {

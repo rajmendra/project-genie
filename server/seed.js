@@ -78,7 +78,7 @@ const seed = async () => {
       remark: 'Asked for PT package',
       followUpDate: tomorrow,
       followUpTime: '11:30',
-      stage: 'Prospect - Follow-up Required',
+      stage: 'Follow-Up',
       status: 'active',
       lastRemark: 'Asked for PT package',
     },

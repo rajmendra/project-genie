@@ -9,6 +9,7 @@ export default function AddMoney() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,8 +22,10 @@ export default function AddMoney() {
         branch: selectedBranch._id,
         amount: Number(amount),
         description,
+        requestKey,
       });
-      setSuccess(`₹${amount} added successfully. New balance: ₹${data.wallet.balance.toLocaleString()}`);
+      setSuccess(`Recharge recorded. New balance: ₹${data.wallet.balance.toLocaleString()}`);
+      setRequestKey(crypto.randomUUID());
       setAmount('');
       setDescription('');
     } catch (err) {
@@ -34,7 +37,7 @@ export default function AddMoney() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold text-gray-900">Add Money</h1>
+      <h1 className="text-xl font-bold text-gray-900">Record Wallet Recharge</h1>
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 max-w-lg">
         {error && <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-lg mb-4">{error}</div>}
@@ -54,6 +57,7 @@ export default function AddMoney() {
               placeholder="Enter amount"
               required
               min="1"
+              step="0.01"
               className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none text-sm"
             />
           </div>
@@ -72,7 +76,7 @@ export default function AddMoney() {
             disabled={loading}
             className="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg transition disabled:opacity-50"
           >
-            {loading ? 'Processing...' : 'Add Money'}
+            {loading ? 'Processing...' : 'Record Recharge'}
           </button>
         </form>
       </div>

@@ -1,170 +1,42 @@
-import { createElement, useState, useEffect } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { HiOutlineCalendar, HiOutlineUsers, HiOutlineCurrencyRupee, HiOutlineUserGroup, HiOutlinePlus, HiOutlineRefresh, HiOutlineClock, HiOutlineArrowRight, HiOutlineCheck } from 'react-icons/hi';
 import { useBranch } from '../context/BranchContext';
+import { useAuth } from '../context/AuthContext';
+import { canAccess, canAct } from '../utils/portal';
+import { PageHeading, EmptyState } from '../components/WorkspaceUI';
+import { money } from '../utils/membership';
 import api from '../api/axios';
-import {
-  HiOutlineCurrencyRupee, HiOutlineUsers, HiOutlineCalendar,
-  HiOutlineBell, HiOutlineTrendingUp, HiOutlineClipboardCheck,
-} from 'react-icons/hi';
-
-function StatCard({ Icon, label, value, color }) {
-  return (
-    <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-gray-500">{label}</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
-        </div>
-        <div className={`w-12 h-12 ${color} rounded-xl flex items-center justify-center`}>
-          {createElement(Icon, { className: 'w-6 h-6 text-white' })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
+const shortDate = (value) => new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 export default function Dashboard() {
-  const { selectedBranch } = useBranch();
-  const [walletBalance, setWalletBalance] = useState(0);
-  const [leadStats, setLeadStats] = useState(null);
-  const [showLowBalanceModal, setShowLowBalanceModal] = useState(false);
-
-  useEffect(() => {
-    if (selectedBranch) {
-      api.get('/wallet/balance', { params: { branch: selectedBranch._id } })
-        .then(({ data }) => {
-          const total = data.reduce((sum, w) => sum + w.balance, 0);
-          setWalletBalance(total);
-          if (total < 1000) setShowLowBalanceModal(true);
-        })
-        .catch(() => {});
-      api.get('/leads/stats', { params: { branch: selectedBranch._id } })
-        .then(({ data }) => setLeadStats(data))
-        .catch(() => setLeadStats(null));
-    }
-  }, [selectedBranch]);
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-sm text-gray-500 mt-1">Overview of your business at {selectedBranch?.name || 'all branches'}</p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard Icon={HiOutlineCurrencyRupee} label="Wallet Balance" value={`₹${walletBalance.toLocaleString()}`} color="bg-orange-500" />
-        <StatCard Icon={HiOutlineUsers} label="Total Leads" value={leadStats?.totalLeads ?? '--'} color="bg-blue-500" />
-        <StatCard Icon={HiOutlineCalendar} label="Today's Follow-ups" value={leadStats?.todayFollowUps ?? '--'} color="bg-green-500" />
-        <StatCard Icon={HiOutlineBell} label="Overdue Follow-ups" value={leadStats?.overdueFollowUps ?? '--'} color="bg-purple-500" />
-        <StatCard Icon={HiOutlineTrendingUp} label="Monthly Collection" value={leadStats ? `₹${leadStats.monthlyCollection.toLocaleString()}` : '--'} color="bg-indigo-500" />
-        <StatCard Icon={HiOutlineClipboardCheck} label="Conversion Rate" value={leadStats ? `${leadStats.conversionRate}%` : '--'} color="bg-rose-500" />
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-4">Rush Controller</h3>
-        <RushController branchId={selectedBranch?._id} />
-      </div>
-
-      {showLowBalanceModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
-            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <HiOutlineCurrencyRupee className="w-6 h-6 text-red-500" />
-            </div>
-            <h3 className="text-lg font-semibold text-center text-gray-900">Low Wallet Balance</h3>
-            <p className="text-sm text-gray-500 text-center mt-2">
-              Your wallet balance is below ₹1,000. Please add money to continue operations.
-            </p>
-            <button
-              onClick={() => setShowLowBalanceModal(false)}
-              className="w-full mt-5 bg-orange-500 hover:bg-orange-600 text-white py-2.5 rounded-lg font-medium transition"
-            >
-              Got it
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function RushController({ branchId }) {
-  const [activeTab, setActiveTab] = useState('rush');
-  const [sessions, setSessions] = useState([]);
-
-  useEffect(() => {
-    if (!branchId) return;
-    const statusMap = { rush: 'active', overtime: 'overtime', nearEnd: 'near-end' };
-    api.get('/sessions', { params: { branch: branchId, status: statusMap[activeTab] } })
-      .then(({ data }) => setSessions(data))
-      .catch(() => setSessions([]));
-  }, [branchId, activeTab]);
-
-  const tabs = [
-    { key: 'rush', label: 'Rush Control Action' },
-    { key: 'overtime', label: 'Overtime' },
-    { key: 'nearEnd', label: 'Session Near to End' },
+  const { selectedBranch } = useBranch(); const { partner } = useAuth(); const [data, setData] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true); const [tab, setTab] = useState('active');
+  const requestVersion = useRef(0); const branchId = selectedBranch?._id;
+  const load = useCallback(async () => {
+    if (!branchId) return; const version = ++requestVersion.current;
+    setLoading(true); setError('');
+    try { const response = await api.get('/dashboard', { params: { branch: branchId } }); if (version === requestVersion.current) setData(response.data); }
+    catch (failure) { if (version === requestVersion.current) setError(failure.response?.data?.message || 'Unable to load overview.'); }
+    finally { if (version === requestVersion.current) setLoading(false); }
+  }, [branchId]);
+  useEffect(() => { setData(null); load(); const timer = setInterval(load, 60000); return () => clearInterval(timer); }, [load]);
+  const act = async (id, action) => { try { await api.patch(`/sessions/${id}/action`, { action }); await load(); } catch (failure) { setError(failure.response?.data?.message || 'Unable to update session.'); } };
+  const sessions = data?.sessions.filter((entry) => tab === 'active' || new Date(entry.endTime) - Date.now() <= 15 * 60000) || [];
+  const total = data?.daily.reduce((sum, entry) => sum + entry.amount, 0) || 0; const high = Math.max(1, ...(data?.daily.map((entry) => entry.amount) || []));
+  const stats = [
+    ['Active members', data?.activeMembers, HiOutlineUsers, <><strong>{data?.members ?? '--'}</strong> total registered members</>],
+    ['Monthly collection', data ? money(data.monthlyCollection) : null, HiOutlineCurrencyRupee, 'Recorded member payments'],
+    ['Monthly expenses', data ? money(data.monthlyExpenses) : null, HiOutlineCalendar, 'Excludes deleted records'],
+    ['Total leads', data?.totalLeads, HiOutlineUserGroup, <><strong>{data?.conversionRate ?? '--'}%</strong> enrollment conversion</>],
   ];
-
-  const handleAction = async (id, action) => {
-    try {
-      await api.patch(`/sessions/${id}/action`, { action });
-      setSessions((prev) => prev.filter((s) => s._id !== id));
-    } catch {
-      setSessions((prev) => prev);
-    }
-  };
-
-  return (
-    <div>
-      <div className="flex gap-1 mb-4 bg-gray-100 rounded-lg p-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`flex-1 py-2 text-xs font-medium rounded-md transition ${
-              activeTab === tab.key ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {sessions.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">No sessions found</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b">
-                <th className="pb-2 font-medium">Member</th>
-                <th className="pb-2 font-medium">Type</th>
-                <th className="pb-2 font-medium">Trainer</th>
-                <th className="pb-2 font-medium">Start</th>
-                <th className="pb-2 font-medium">End</th>
-                <th className="pb-2 font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {sessions.map((s) => (
-                <tr key={s._id}>
-                  <td className="py-2.5">{s.memberName}</td>
-                  <td className="py-2.5">{s.sessionType}</td>
-                  <td className="py-2.5">{s.trainer || '--'}</td>
-                  <td className="py-2.5">{new Date(s.startTime).toLocaleTimeString()}</td>
-                  <td className="py-2.5">{new Date(s.endTime).toLocaleTimeString()}</td>
-                  <td className="py-2.5">
-                    <div className="flex gap-1">
-                      <button onClick={() => handleAction(s._id, 'end')} className="px-2 py-1 bg-red-50 text-red-600 rounded text-xs font-medium hover:bg-red-100">End</button>
-                      <button onClick={() => handleAction(s._id, 'extend')} className="px-2 py-1 bg-green-50 text-green-600 rounded text-xs font-medium hover:bg-green-100">Extend</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+  return <div className="dashboard-page"><PageHeading title="Business overview" subtitle={`${selectedBranch?.name || 'Workspace'} · ${new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}`} actions={<><button className="icon-button" aria-label="Refresh overview" title="Refresh overview" disabled={loading} onClick={load}><HiOutlineRefresh /></button>{canAct(partner, 'My Member Master', 'create') && <Link className="action-primary" to="/member-master/new"><HiOutlinePlus />Add member</Link>}</>} />
+    {error && <div className="form-error" role="alert">{error}</div>}
+    <div className="dashboard-stats">{stats.map(([label, value, Icon, detail]) => <div className="dashboard-stat" key={label}><div className="dashboard-stat-label">{createElement(Icon)}{label}</div><div className="dashboard-stat-value" style={{ fontSize: typeof value === 'string' && value.length > 17 ? 14 : typeof value === 'string' && value.length > 12 ? 18 : undefined }}>{value ?? (loading ? '...' : '--')}</div><div className="dashboard-stat-detail">{detail}</div></div>)}</div>
+    <div className="dashboard-charts"><section className="workspace-section dashboard-chart"><div className="section-toolbar"><div><h2>Collection overview</h2><p>Member payments over the last 7 days</p></div><span className="dashboard-date"><HiOutlineCalendar />Last 7 days</span></div><div className="chart-total">{money(total)}<small>Total received</small></div><div className="collection-chart" role="img" aria-label={`Recorded collections over the last seven days: ${money(total)}`}>{data?.daily.map((entry) => <div className="collection-column" key={entry.day}><span style={{ height: `${Math.max(1, entry.amount / high * 100)}%` }} title={`${shortDate(entry.day)}: ${money(entry.amount)}`} /></div>)}</div><div className="collection-chart-labels">{data?.daily.map((entry) => <span key={entry.day}>{shortDate(entry.day)}</span>)}</div></section>
+    <section className="workspace-section dashboard-chart"><div className="section-toolbar"><div><h2>Lead pipeline</h2><p>Current enquiry outcomes</p></div>{canAccess(partner, 'My Lead Master') && <Link to="/lead-master">View leads <HiOutlineArrowRight className="inline h-3 w-3" /></Link>}</div><div className="pipeline-list">{data?.leadPipeline.map((entry) => <div className="pipeline-row" key={entry.status}><div><span>{{ active: 'Open enquiries', enrolled: 'Enrolled members', closed: 'Closed enquiries' }[entry.status]}</span><strong>{entry.count}</strong></div><div className="pipeline-track"><span style={{ width: `${data.totalLeads ? entry.count / data.totalLeads * 100 : 0}%` }} /></div></div>)}</div><div className="pipeline-footer"><span>Enrollment conversion</span><strong>{data?.conversionRate ?? 0}%</strong></div></section></div>
+    <section className="workspace-section dashboard-table"><div className="workspace-section-header"><div className="section-toolbar"><div><h2>Live gym activity <span className="record-count">({data?.sessions.length || 0})</span></h2><p>Sessions currently in progress</p></div>{canAccess(partner, 'My Session Master') && <Link to="/session-master">View sessions <HiOutlineArrowRight className="inline h-3 w-3" /></Link>}</div></div><div className="session-toolbar"><div className="session-tabs">{[['active', 'All active sessions'], ['ending', 'Ending in 15 min']].map(([key, label]) => <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>)}</div><div className="session-live"><span />Live activity</div></div>{!sessions.length ? <EmptyState title={loading ? 'Loading activity...' : 'No active sessions'} /> : <div className="table-scroll"><table className="workspace-table"><thead><tr>{['Member', 'Member type', 'Started', 'Ending', 'Time remaining', 'Actions'].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>{sessions.map((entry) => <tr key={entry._id}><td><div className="dashboard-name"><span className="member-initial">{entry.memberName.slice(0, 1)}</span><div><strong>{entry.memberName}</strong><small>{entry.memberId}</small></div></div></td><td><span className="status-pill">{entry.memberType || 'Offline'}</span></td><td>{new Date(entry.startTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td><td>{new Date(entry.endTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</td><td><span className={`status-pill${new Date(entry.endTime) - Date.now() < 15 * 60000 ? ' medium' : ' active'}`}>{Math.max(1, Math.ceil((new Date(entry.endTime) - Date.now()) / 60000))} min left</span></td><td>{canAct(partner, 'My Session Master', 'edit') && <div className="table-actions"><button className="icon-button" title="Extend by 30 minutes" aria-label={`Extend ${entry.memberName}`} onClick={() => act(entry._id, 'extend')}><HiOutlineClock /></button><button className="icon-button" title="End session" aria-label={`End ${entry.memberName}`} onClick={() => act(entry._id, 'end')}><HiOutlineCheck /></button></div>}</td></tr>)}</tbody></table></div>}</section>
+    <div className="dashboard-bottom">
+      {canAccess(partner, 'My Lead Master') && <section className="workspace-section"><div className="workspace-section-header"><div className="section-toolbar"><div><h2>Follow-ups due</h2><p>{data?.followUpCount || 0} enquiries need attention</p></div></div></div>{!data?.followUps.length ? <EmptyState title="No follow-ups due" /> : <div className="table-scroll"><table className="workspace-table"><thead><tr><th>Lead</th><th>Follow-up</th><th>Stage</th></tr></thead><tbody>{data.followUps.map((entry) => <tr key={entry._id}><td><strong>{entry.leadName}</strong><small>{entry.phoneNumber}</small></td><td>{shortDate(entry.followUpDate)}<small>{entry.followUpTime}</small></td><td><span className="status-pill pending">{entry.stage}</span></td></tr>)}</tbody></table></div>}</section>}
+      {canAccess(partner, 'My Member Master') && <section className="workspace-section"><div className="workspace-section-header"><div className="section-toolbar"><div><h2>Memberships expiring soon</h2><p>{data?.expiringCount || 0} memberships within 7 days</p></div><Link to="/member-master">View members</Link></div></div>{!data?.expiring.length ? <EmptyState title="No upcoming expiries" /> : <div className="table-scroll"><table className="workspace-table"><thead><tr><th>Member</th><th>Expires</th><th>Balance</th></tr></thead><tbody>{data.expiring.map((entry) => <tr key={entry._id}><td><strong>{entry.memberName}</strong></td><td>{shortDate(entry.endDate)}</td><td className="table-money">{money(entry.balanceAmount)}</td></tr>)}</tbody></table></div>}</section>}
     </div>
-  );
+  </div>;
 }

@@ -1,93 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HiOutlinePlus, HiOutlineArrowLeft } from 'react-icons/hi';
 import { useBranch } from '../context/BranchContext';
+import { useAuth } from '../context/AuthContext';
+import { canAct } from '../utils/portal';
+import { PageHeading, FilterBar, EmptyState, Modal, matchesFilter } from '../components/WorkspaceUI';
 import api from '../api/axios';
-
 export default function Notifications() {
-  const [activeTab, setActiveTab] = useState('team');
-  const { selectedBranch } = useBranch();
-  const [notifications, setNotifications] = useState([]);
-  const [selectedNotif, setSelectedNotif] = useState(null);
-
-  useEffect(() => {
-    if (selectedBranch) {
-      api.get('/notifications', { params: { branch: selectedBranch._id, type: activeTab } })
-        .then(({ data }) => setNotifications(data))
-        .catch(() => setNotifications([]));
-    }
-  }, [selectedBranch, activeTab]);
-
-  const markRead = async (id) => {
-    try {
-      await api.patch(`/notifications/${id}/read`);
-      setNotifications((current) => current.map((notification) => (
-        notification._id === id ? { ...notification, isRead: true } : notification
-      )));
-      setSelectedNotif((current) => (
-        current?._id === id ? { ...current, isRead: true } : current
-      ));
-      window.dispatchEvent(new Event('notifications-updated'));
-    } catch {
-      // Keep the notification readable even if the status update fails.
-    }
-  };
-
-  const tabs = [
-    { key: 'team', label: 'By Team' },
-    { key: 'system', label: 'By System' },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
-
-      <div className="flex gap-1 bg-gray-100 rounded-lg p-1 max-w-xs">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => { setActiveTab(tab.key); setSelectedNotif(null); }}
-            className={`flex-1 py-2 text-sm font-medium rounded-md transition ${
-              activeTab === tab.key ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {selectedNotif ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <button onClick={() => setSelectedNotif(null)} className="text-sm text-orange-500 hover:text-orange-600 mb-4">&larr; Back to list</button>
-          <h2 className="text-lg font-semibold text-gray-900">{selectedNotif.title}</h2>
-          <p className="text-xs text-gray-400 mt-1">{new Date(selectedNotif.createdAt).toLocaleString()}</p>
-          <div className="mt-4 text-sm text-gray-700 leading-relaxed">{selectedNotif.message}</div>
-          <span className={`inline-block mt-4 px-2 py-0.5 rounded-full text-xs font-medium ${
-            selectedNotif.priority === 'high' ? 'bg-red-50 text-red-600' :
-            selectedNotif.priority === 'medium' ? 'bg-yellow-50 text-yellow-600' :
-            'bg-green-50 text-green-600'
-          }`}>{selectedNotif.priority} priority</span>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm divide-y divide-gray-50">
-          {notifications.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">No notifications</p>
-          ) : (
-            notifications.map((n) => (
-              <button
-                key={n._id}
-                onClick={() => { setSelectedNotif(n); markRead(n._id); }}
-                className={`w-full text-left px-4 py-3 hover:bg-gray-50 transition flex items-start gap-3 ${!n.isRead ? 'bg-orange-50/30' : ''}`}
-              >
-                {!n.isRead && <span className="w-2 h-2 bg-orange-500 rounded-full mt-1.5 shrink-0" />}
-                <div className="min-w-0">
-                  <p className={`text-sm ${!n.isRead ? 'font-semibold' : 'font-medium'} text-gray-900 truncate`}>{n.title}</p>
-                  <p className="text-xs text-gray-500 truncate mt-0.5">{n.message}</p>
-                  <p className="text-xs text-gray-400 mt-1">{new Date(n.createdAt).toLocaleDateString()}</p>
-                </div>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
+  const { selectedBranch, branches } = useBranch(); const { partner } = useAuth(); const [tab, setTab] = useState('team'); const [data, setData] = useState([]); const [filters, setFilters] = useState({}); const [selected, setSelected] = useState(null); const [compose, setCompose] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  const requestVersion = useRef(0); const branchId = selectedBranch?._id;
+  const load = useCallback(async () => { if (!branchId) return; const version = ++requestVersion.current; try { const response = await api.get('/notifications', { params: { branch: branchId, type: tab } }); if (version === requestVersion.current) setData(response.data); } catch (failure) { if (version === requestVersion.current) setError(failure.response?.data?.message || 'Unable to load notifications.'); } }, [branchId, tab]);
+  useEffect(() => { setSelected(null); setData([]); load(); }, [load]);
+  const visible = data.filter((entry) => matchesFilter(entry, filters, [entry.title, entry.message, entry.createdBy, entry.branch?.name]) && (!filters.priority || entry.priority === filters.priority) && (!filters.read || (filters.read === 'read') === entry.isRead));
+  const open = async (entry) => { setSelected(entry); if (entry.isRead) return; try { await api.patch(`/notifications/${entry._id}/read`); setData((previous) => previous.map((item) => item._id === entry._id ? { ...item, isRead: true } : item)); window.dispatchEvent(new Event('notifications-updated')); } catch (failure) { setError(failure.response?.data?.message || 'Unable to mark notification read.'); } };
+  return <div><PageHeading title="Notifications" subtitle={`${selectedBranch?.name || 'Workspace'} · Team messages and system updates`} actions={tab === 'team' && canAct(partner, 'Notification', 'create') && <button className="action-primary" onClick={() => setCompose(true)}><HiOutlinePlus />New notification</button>} />{error && <div className="form-error" role="alert">{error}</div>}{notice && <div className="form-success" role="status">{notice}</div>}<div className="workspace-tabs">{[['team', 'By Team'], ['system', 'By System']].map(([key, label]) => <button key={key} className={key === tab ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {selected ? <section className="workspace-section p-6"><button className="action-secondary mb-5" onClick={() => setSelected(null)}><HiOutlineArrowLeft />Back</button><div className="section-toolbar"><div><h2>{selected.title}</h2><p>{selected.createdBy || 'System'} · {new Date(selected.createdAt).toLocaleString('en-IN')} · {selected.branch?.name}</p></div><span className={`status-pill ${selected.priority}`}>{selected.priority}</span></div><p className="whitespace-pre-wrap text-sm leading-7 text-gray-600">{selected.message}</p></section> : <><FilterBar value={filters} onChange={setFilters} dates placeholder="Search notifications" fields={[{ key: 'priority', label: 'All priorities', options: ['low', 'medium', 'high'] }, { key: 'read', label: 'All messages', options: [{ value: 'read', label: 'Read' }, { value: 'unread', label: 'Unread' }] }]} /><section className="workspace-section">{!visible.length ? <EmptyState title="No matching notifications" /> : <div className="table-scroll"><table className="workspace-table"><thead><tr>{['Notification', 'Gym', 'Priority', 'Created by', 'Date', 'Status'].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>{visible.map((entry) => <tr key={entry._id}><td><button className="text-left" onClick={() => open(entry)}><strong>{entry.title}</strong><small>{entry.message.slice(0, 90)}</small></button></td><td>{entry.branch?.name}</td><td><span className={`status-pill ${entry.priority}`}>{entry.priority}</span></td><td>{entry.createdBy || 'System'}</td><td className="whitespace-nowrap">{entry.createdAt.slice(0, 10)}</td><td><span className={`status-pill ${entry.isRead ? '' : 'pending'}`}>{entry.isRead ? 'Read' : 'Unread'}</span></td></tr>)}</tbody></table></div>}</section></>}
+    {compose && <Compose branches={branches} branchId={selectedBranch?._id} onClose={() => setCompose(false)} onSave={async () => { setCompose(false); setTab('team'); await load(); setNotice('Team notification published.'); window.dispatchEvent(new Event('notifications-updated')); }} />}
+  </div>;
+}
+function Compose({ branches, branchId, onClose, onSave }) {
+  const [form, setForm] = useState({ branch: branchId === 'ALL' ? '' : branchId, title: '', message: '', priority: 'medium', requestKey: crypto.randomUUID() }); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const set = (key, value) => setForm({ ...form, [key]: value });
+  const save = async (event) => { event.preventDefault(); if (busy) return; setBusy(true); setError(''); try { await api.post('/notifications', form); await onSave(); } catch (failure) { setError(failure.response?.data?.message || 'Unable to publish notification.'); } finally { setBusy(false); } };
+  return <Modal title="New team notification" onClose={() => { if (!busy) onClose(); }}><form onSubmit={save}>{error && <div className="form-error" role="alert">{error}</div>}<div className="form-grid"><label className="form-field full">Gym<select aria-label="Notification gym" required value={form.branch} onChange={(event) => set('branch', event.target.value)}><option value="">Select gym</option>{branches.map((branch) => <option key={branch._id} value={branch._id}>{branch.name}</option>)}</select></label><label className="form-field full">Title<input required maxLength={150} value={form.title} onChange={(event) => set('title', event.target.value)} /></label><label className="form-field full">Message<textarea required rows={5} maxLength={5000} value={form.message} onChange={(event) => set('message', event.target.value)} /></label><label className="form-field full">Priority<select aria-label="Notification priority" value={form.priority} onChange={(event) => set('priority', event.target.value)}>{['low', 'medium', 'high'].map((priority) => <option key={priority}>{priority}</option>)}</select></label></div><div className="form-actions"><button type="button" className="action-secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="action-primary" disabled={busy}>{busy ? 'Publishing...' : 'Publish notification'}</button></div></form></Modal>;
 }

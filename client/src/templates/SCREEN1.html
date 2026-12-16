@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM - All Members List</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f7f6;
+        margin: 20px;
+        color: #333;
+    }
+    .table-container {
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h2 {
+        margin-top: 0;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    th, td {
+        border: 1px solid #ddd;
+        padding: 12px;
+        text-align: left;
+    }
+    th {
+        background-color: #0056b3;
+        color: white;
+    }
+    tr:nth-child(even) {
+        background-color: #f9f9f9;
+    }
+    tr:hover {
+        background-color: #f1f1f1;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+    }
+    .btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        color: #fff;
+    }
+    .btn-edit {
+        background-color: #28a745;
+    }
+    .btn-edit:hover {
+        background-color: #218838;
+    }
+    .btn-renew {
+        background-color: #ffc107;
+        color: #212529;
+    }
+    .btn-renew:hover {
+        background-color: #e0a800;
+    }
+</style>
+</head>
+<body>
+
+<div class="table-container">
+    <h2>All Members List</h2>
+    <p>Dynamic view of all registered members.</p>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Contact Number</th>
+                <th>WhatsApp Number</th>
+                <th>Membership Starts Date</th>
+                <th>Membership Expiry Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Sample Data Row -->
+            <tr>
+                <td>John Doe</td>
+                <td>+91 9876543210</td>
+                <td>+91 9876543210</td>
+                <td>2026-01-15</td>
+                <td>2026-12-15</td>
+                <td class="action-buttons">
+                    <button class="btn btn-edit" onclick="openEditForm()">Edit Details</button>
+                    <button class="btn btn-renew" onclick="openRenewForm()">Renew</button>
+                </td>
+            </tr>
+            <!-- Sample Data Row -->
+            <tr>
+                <td>Jane Smith</td>
+                <td>+91 9123456780</td>
+                <td>+91 9123456780</td>
+                <td>2025-10-10</td>
+                <td>2026-10-10</td>
+                <td class="action-buttons">
+                    <button class="btn btn-edit" onclick="openEditForm()">Edit Details</button>
+                    <button class="btn btn-renew" onclick="openRenewForm()">Renew</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // Placeholder functions for the action button workflows
+    function openEditForm() {
+        alert("Opening the Add Member form to edit details...");
+    }
+    
+    function openRenewForm() {
+        alert("Opening the Membership Renewal form...");
+    }
+</script>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
+import { canAccess, moduleForPath, landingPath } from '../utils/portal';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -7,6 +8,7 @@ import Header from './Header';
 export default function AppLayout() {
   const { partner, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -17,13 +19,17 @@ export default function AppLayout() {
   }
 
   if (!partner) return <Navigate to="/login" replace />;
+  if (partner.role === 'superadmin' && !location.pathname.startsWith('/admin/')) return <Navigate to="/admin/gym-requests" replace />;
+  if (location.pathname.startsWith('/admin/') && partner.role !== 'superadmin') return <Navigate to={landingPath(partner)} replace />;
+  const module = moduleForPath(location.pathname);
+  if (module && !canAccess(partner, module)) return <Navigate to={landingPath(partner)} replace />;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className={`crm-app min-h-screen${partner.role === 'superadmin' ? ' superadmin-workspace' : ''}`}>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="lg:ml-64">
+      <div className="workspace-shell">
         <Header onMenuClick={() => setSidebarOpen(true)} />
-        <main className="p-4 sm:p-6">
+        <main className="workspace-main">
           <Outlet />
         </main>
       </div>

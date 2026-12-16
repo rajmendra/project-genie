@@ -11,6 +11,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (error) => {
+    if (error.response?.status === 403) window.dispatchEvent(new Event('account-access-changed'));
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('partner');

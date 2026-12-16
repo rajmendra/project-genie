@@ -9,6 +9,10 @@ const walletTransactionSchema = new mongoose.Schema({
   description: { type: String },
   referenceId: { type: String },
   balanceAfter: { type: Number },
+  category: { type: String, enum: ['Prepaid Recharge', 'Paid Activity Deduction', 'Super Admin Bonus', 'Refund'] },
+  actorName: { type: String },
+  operationKey: { type: String, unique: true, sparse: true },
+  recordedManually: { type: Boolean, default: false },
 }, { timestamps: true });
 
 export default mongoose.model('WalletTransaction', walletTransactionSchema);

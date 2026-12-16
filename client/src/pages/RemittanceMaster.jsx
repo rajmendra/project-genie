@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useBranch } from '../context/BranchContext';
 import api from '../api/axios';
 
@@ -18,7 +18,7 @@ export default function RemittanceMaster() {
   const [endDate, setEndDate] = useState('');
   const [paymentModes, setPaymentModes] = useState([]);
 
-  const fetchRemittances = () => {
+  const fetchRemittances = useCallback(() => {
     if (!selectedBranch) return;
     const params = { branch: selectedBranch._id };
     if (activeTab !== 'search') params.status = activeTab;
@@ -34,9 +34,9 @@ export default function RemittanceMaster() {
         setRemittances(filtered);
       })
       .catch(() => setRemittances([]));
-  };
+  }, [selectedBranch, activeTab, search, startDate, endDate, paymentModes]);
 
-  useEffect(() => { fetchRemittances(); }, [selectedBranch, activeTab]);
+  useEffect(() => { const timer = setTimeout(fetchRemittances, 250); return () => clearTimeout(timer); }, [fetchRemittances]);
 
   const togglePaymentMode = (mode) => {
     setPaymentModes((prev) =>
@@ -103,17 +103,16 @@ export default function RemittanceMaster() {
 
         <div className="flex flex-wrap gap-2">
           {['Cash', 'UPI', 'Card', 'Bank Transfer'].map((mode) => (
-            <button
+            <label
               key={mode}
-              onClick={() => togglePaymentMode(mode)}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
                 paymentModes.includes(mode)
                   ? 'bg-orange-50 border-orange-300 text-orange-600'
                   : 'bg-white border-gray-200 text-gray-500 hover:border-gray-300'
               }`}
             >
-              {mode}
-            </button>
+              <input className="mr-2 accent-orange-600" type="checkbox" checked={paymentModes.includes(mode)} onChange={() => togglePaymentMode(mode)} />{mode}
+            </label>
           ))}
         </div>
       </div>

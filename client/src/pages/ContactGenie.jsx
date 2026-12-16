@@ -1,21 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useBranch } from '../context/BranchContext';
 import api from '../api/axios';
+import { RecordGym, FilterBar, matchesFilter } from '../components/WorkspaceUI';
 
 export default function ContactGenie() {
   const [activeTab, setActiveTab] = useState('send');
   const { selectedBranch } = useBranch();
   const [messages, setMessages] = useState([]);
 
-  const fetchMessages = () => {
+  const fetchMessages = useCallback(() => {
     if (selectedBranch) {
       api.get('/messages', { params: { branch: selectedBranch._id } })
         .then(({ data }) => setMessages(data))
         .catch(() => {});
     }
-  };
+  }, [selectedBranch]);
 
-  useEffect(() => { fetchMessages(); }, [selectedBranch]);
+  useEffect(() => { fetchMessages(); }, [fetchMessages]);
 
   const tabs = [
     { key: 'send', label: 'Send Message' },
@@ -40,7 +41,7 @@ export default function ContactGenie() {
         ))}
       </div>
 
-      {activeTab === 'send' && <SendMessage branchId={selectedBranch?._id} onSent={fetchMessages} />}
+      {activeTab === 'send' && <RecordGym>{(branch) => <SendMessage branchId={branch._id} onSent={fetchMessages} />}</RecordGym>}
       {activeTab === 'history' && <MessageHistory messages={messages} />}
     </div>
   );
@@ -90,9 +91,11 @@ function SendMessage({ branchId, onSent }) {
 }
 
 function MessageHistory({ messages }) {
+  const [filters, setFilters] = useState({});
+  const visible = messages.filter((entry) => matchesFilter(entry, filters, [entry.subject, entry.body, entry.actionByTeamGenie, entry.partner?.vendorCode]));
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-      {messages.length === 0 ? (
+    <div><FilterBar value={filters} onChange={setFilters} dates placeholder="Search message history" /><div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      {visible.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No messages sent yet</p>
       ) : (
         <div className="overflow-x-auto">
@@ -107,7 +110,7 @@ function MessageHistory({ messages }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {messages.map((m) => (
+              {visible.map((m) => (
                 <tr key={m._id}>
                   <td className="whitespace-nowrap px-4 py-3">{new Date(m.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-3">{m.partner?.vendorCode || '--'}</td>
@@ -124,6 +127,6 @@ function MessageHistory({ messages }) {
           </table>
         </div>
       )}
-    </div>
+    </div></div>
   );
 }

@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 const BranchContext = createContext();
 
 export const useBranch = () => useContext(BranchContext);
+const allGyms = { _id: 'ALL', name: 'All gyms', code: 'ALL' };
 
 export function BranchProvider({ children }) {
   const { partner } = useAuth();
@@ -16,9 +17,9 @@ export function BranchProvider({ children }) {
     }
 
     const savedBranchId = localStorage.getItem(`selectedBranch:${partner._id}`);
-    const savedBranch = partner.branches.find((branch) => branch._id === savedBranchId);
+    const savedBranch = savedBranchId === 'ALL' ? allGyms : partner.branches.find((branch) => branch._id === savedBranchId);
     setSelectedBranch((current) => (
-      partner.branches.find((branch) => branch._id === current?._id)
+      (current?._id === 'ALL' ? allGyms : partner.branches.find((branch) => branch._id === current?._id))
       || savedBranch
       || partner.branches[0]
     ));
@@ -31,7 +32,7 @@ export function BranchProvider({ children }) {
   }, [partner?._id, selectedBranch?._id]);
 
   return (
-    <BranchContext.Provider value={{ selectedBranch, setSelectedBranch, branches: partner?.branches || [] }}>
+    <BranchContext.Provider value={{ selectedBranch, setSelectedBranch, branches: partner?.branches || [], allGyms }}>
       {children}
     </BranchContext.Provider>
   );

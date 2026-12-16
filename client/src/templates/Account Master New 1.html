@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Master — Gym Owner Console</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-light: #eef2ff;
+      --success: #10b981;
+      --success-bg: #ecfdf5;
+      --danger: #ef4444;
+      --danger-bg: #fef2f2;
+      --warning: #f59e0b;
+      --warning-bg: #fffbeb;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column;
+      padding: 20px 14px; flex-shrink: 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; padding: 6px 10px 22px; border-bottom: 1px solid #1e293b;
+      font-weight: 700; font-size: 16px; letter-spacing: -0.01em;
+    }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: grid; place-items: center; font-weight: 800; color: #fff;
+    }
+    .console-tag {
+      margin: 14px 10px 0; padding: 8px 10px; border-radius: 8px; background: #1e293b;
+      font-size: 11px; color: #94a3b8; line-height: 1.4;
+    }
+    .console-tag strong { color: #e2e8f0; display: block; font-size: 12px; margin-bottom: 2px; }
+    .nav-group { margin-top: 20px; display: flex; flex-direction: column; gap: 4px; }
+    .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; padding: 0 10px 6px; font-weight: 600; }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px;
+      color: #cbd5e1; text-decoration: none; font-size: 14px; cursor: pointer; transition: 0.15s; border: none; background: transparent; width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: #1e293b; color: #fff; }
+    .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+    .nav-badge { font-size: 10px; background: rgba(255,255,255,0.14); padding: 2px 7px; border-radius: 99px; }
+
+    /* Main Content */
+    .main { flex: 1; display: flex; flex-direction: column; overflow-x: hidden; }
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 28px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .page-title h1 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .role-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px;
+      background: var(--primary-light); color: var(--primary);
+    }
+    .page-title p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    select, input[type="text"], input[type="number"], input[type="date"] {
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+      background: var(--surface); color: var(--text); outline: none; transition: border 0.15s;
+    }
+    select:focus, input:focus { border-color: var(--primary); }
+
+    .btn {
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--surface-2); }
+    .btn-success { background: var(--success); color: #fff; }
+
+    .container { padding: 24px 28px; max-width: 1400px; width: 100%; margin: 0 auto; }
+
+    /* Info Banner */
+    .policy-banner {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .policy-banner span strong { font-weight: 700; }
+    .lock-tag {
+      background: #dbeafe; color: #1d4ed8; font-size: 11px; font-weight: 700;
+      padding: 4px 10px; border-radius: 99px; white-space: nowrap;
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 22px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 10px 16px; background: transparent; border: none; border-bottom: 2px solid transparent;
+      font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; transition: 0.15s;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* Wallet Hero & Cards */
+    .wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .wallet-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+      box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
+    }
+    .wallet-card.featured {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4338ca 100%);
+      color: #fff; border: none; box-shadow: var(--shadow-md);
+    }
+    .wallet-card.featured .muted { color: #c7d2fe; }
+    .wallet-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .branch-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 99px;
+      background: var(--primary-light); color: var(--primary);
+    }
+    .featured .branch-pill { background: rgba(255,255,255,0.16); color: #fff; }
+    .balance-label { font-size: 12px; color: var(--muted); }
+    .balance-amount { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 14px; }
+    .wallet-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Stats Row */
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+    .stat-title { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+    .stat-sub { font-size: 12px; margin-top: 4px; }
+
+    /* Panel / Table */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 24px; }
+    .panel-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex;
+      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .panel-title { font-size: 15px; font-weight: 700; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: var(--surface-2); text-align: left; padding: 11px 16px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:hover td { background: #fafbff; }
+
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .badge-credit { background: var(--success-bg); color: #059669; }
+    .badge-debit { background: var(--danger-bg); color: #dc2626; }
+    .badge-bonus { background: var(--warning-bg); color: #d97706; }
+    .badge-refund { background: var(--primary-light); color: var(--primary); }
+    .badge-readonly { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+    /* Quick Links Grid */
+    .links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .link-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: 0.15s;
+    }
+    .link-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+    /* Bar Chart (Pure CSS) */
+    .chart-bars { display: flex; align-items: flex-end; gap: 14px; height: 170px; padding: 20px 10px 0; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .bar-fill { width: 100%; max-width: 44px; border-radius: 6px 6px 0 0; background: var(--primary); transition: height 0.3s; }
+    .bar-val { font-size: 11px; font-weight: 600; color: var(--text); }
+    .bar-lbl { font-size: 11px; color: var(--muted); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: none;
+      align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius); max-width: 440px; width: 100%;
+      padding: 22px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+    }
+    .modal h3 { font-size: 17px; margin-bottom: 6px; }
+    .modal p { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff;
+      padding: 12px 18px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      box-shadow: var(--shadow-md); opacity: 0; transform: translateY(10px); transition: 0.25s; pointer-events: none; z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hidden { display: none !important; }
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .topbar, .container { padding: 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar Navigation (Gym Owner / Partner Panel) -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">IP</div>
+      <span>IronPulse Gym</span>
+    </div>
+
+    <div class="console-tag">
+      <strong>Gym Owner / Partner Console</strong>
+      Provisioned by Super Admin • Full operations access for assigned branches
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Masters</div>
+      <button class="nav-item" onclick="switchTab('branches')">
+        <span>Branch Master</span><span class="nav-badge">View Only</span>
+      </button>
+      <button class="nav-item active" onclick="switchTab('wallets')">
+        <span>Account Master</span>
+      </button>
+      <button class="nav-item" onclick="navigateModule('Employee Master', 'Manage trainers, staff attendance & payroll')">
+        <span>Employee Master</span>
+      </button>
+      <button class="nav-item" onclick="navigateModule('Member Master', 'Manage gym memberships, renewals & paid add-ons')">
+        <span>Member Master</span>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Finance & Analytics</div>
+      <button class="nav-item" onclick="switchTab('transactions')">
+        <span>Wallet Ledger</span>
+      </button>
+      <button class="nav-item" onclick="switchTab('reports')">
+        <span>Reports & Statistics</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="main">
+    <header class="topbar">
+      <div class="page-title">
+        <h1>Account Master <span class="role-pill">Gym Owner Console</span></h1>
+        <p>Manage prepaid wallets, recharges, paid gym portal activities & branch reports</p>
+      </div>
+
+      <div class="controls">
+        <!-- Scope Simulator within Gym Owner Organization -->
+        <select id="roleSelector" onchange="onRoleChange()" title="Simulate Console Access">
+          <option value="owner">Access: Gym Owner / Partner (All Assigned Branches)</option>
+          <option value="branch_1">Access: Branch Manager (Andheri West Gym)</option>
+          <option value="branch_2">Access: Branch Manager (Bandra East Studio)</option>
+          <option value="branch_3">Access: Branch Manager (Powai Fitness Hub)</option>
+        </select>
+
+        <select id="branchFilter" onchange="renderAll()">
+          <option value="ALL">All Assigned Branches</option>
+        </select>
+
+        <button class="btn btn-primary" onclick="openModal('recharge')">+ Recharge Wallet</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- Governance Notice -->
+      <div class="policy-banner">
+        <span>
+          <strong>Owner Console Permissions:</strong> You have full operational access across all your existing gym branches. Adding new gyms or branches is restricted exclusively to the <strong>Super Admin Panel</strong>.
+        </span>
+        <span class="lock-tag">Gym / Branch Creation: Super Admin Only</span>
+      </div>
+
+      <!-- Sub-navigation Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="wallets" onclick="switchTab('wallets')">Branch Wallets & Overview</button>
+        <button class="tab-btn" data-tab="branches" onclick="switchTab('branches')">Assigned Gym Branches (View Only)</button>
+        <button class="tab-btn" data-tab="transactions" onclick="switchTab('transactions')">Transaction History</button>
+        <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">Reports & Statistics</button>
+      </div>
+
+      <!-- TAB 1: WALLETS & MASTER DIRECTORY -->
+      <section id="tab-wallets">
+        <div class="stats-row" id="summaryStats"></div>
+        <div class="wallet-grid" id="walletCards"></div>
+
+        <!-- Paid Activity Simulator & Cross-Module Redirects -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Quick Actions & Linked Gym Masters</span>
+            <button class="btn btn-outline" onclick="openModal('deduct')">Simulate Paid Gym Activity Deduction</button>
+          </div>
+          <div style="padding: 18px;" class="links-grid">
+            <div class="link-card" onclick="switchTab('branches')">
+              <div>
+                <div style="font-weight: 700; font-size: 14px;">Assigned Gym Branches →</div>
+                <div style="font-size: 12px; color: var(--muted); margin-top: 3px;">View-Only Directory • 3 Provisioned Branches</div>
+              </div>
+              <span class="badge badge-readonly">View Only</span>
+            </div>
+            <div class="link-card" onclick="navigateModule('Employee Master', 'Manage gym trainers, front-desk staff & shifts')">
+              <div>
+                <div style="font-weight: 700; font-size: 14px;">Employee Master →</div>
+                <div style="font-size: 12px; color: var(--muted); margin-top: 3px;">24 Active Trainers & Staff • Full Access</div>
+              </div>
+              <span class="branch-pill">Manage</span>
+            </div>
+            <div class="link-card" onclick="navigateModule('Member Master', 'Manage active gym members, plans & paid add-ons')">
+              <div>
+                <div style="font-weight: 700; font-size: 14px;">Member Master →</div>
+                <div style="font-size: 12px; color: var(--muted); margin-top: 3px;">1,280 Gym Members • Full Access</div>
+              </div>
+              <span class="branch-pill">Manage</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ASSIGNED GYM BRANCHES (VIEW ONLY FOR OWNER) -->
+      <section id="tab-branches" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-title">Assigned Gym Branches</span>
+              <div style="font-size: 12px; color: var(--muted); margin-top: 2px;">
+                Existing gyms & branches linked to your Owner Console. Contact Super Admin to onboard a new gym or branch.
+              </div>
+            </div>
+            <button class="btn btn-outline" disabled style="opacity: 0.55; cursor: not-allowed;" title="Only Super Admin can create gyms or branches">
+              + Add New Gym / Branch (Super Admin Only)
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Branch Code</th>
+                  <th>Gym Branch Name</th>
+                  <th>Location</th>
+                  <th>Branch Manager</th>
+                  <th>Provisioned Date</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Wallet Balance (₹)</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="branchTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: TRANSACTION HISTORY & FILTERS -->
+      <section id="tab-transactions" class="hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Wallet Transaction History</span>
+            <div class="filters">
+              <input type="text" id="searchTx" placeholder="Search activity or ref..." oninput="renderTransactions()" />
+              <select id="typeFilter" onchange="renderTransactions()">
+                <option value="ALL">All Types</option>
+                <option value="Prepaid Recharge">Prepaid Recharge</option>
+                <option value="Paid Activity Deduction">Paid Activity Deduction</option>
+                <option value="Super Admin Bonus">Super Admin Bonus (Received)</option>
+                <option value="Refund">Super Admin Refund (Received)</option>
+              </select>
+              <input type="date" id="dateFrom" onchange="renderTransactions()" title="From Date" />
+              <input type="date" id="dateTo" onchange="renderTransactions()" title="To Date" />
+              <button class="btn btn-outline" onclick="resetFilters()">Reset</button>
+              <button class="btn btn-primary" onclick="exportCSV('transactions')">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Txn ID</th>
+                  <th>Gym Branch</th>
+                  <th>Type</th>
+                  <th>Activity / Description</th>
+                  <th>Initiated By</th>
+                  <th style="text-align:right;">Amount (₹)</th>
+                  <th style="text-align:right;">Closing Balance (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: REPORTS & STATISTICS -->
+      <section id="tab-reports" class="hidden">
+        <div class="stats-row" id="reportKpis"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Day-Wise Gym Business & Wallet Report</span>
+            <div class="filters">
+              <input type="date" id="repFrom" onchange="renderReports()" />
+              <input type="date" id="repTo" onchange="renderReports()" />
+              <button class="btn btn-primary" onclick="exportCSV('report')">Download Day-Wise CSV</button>
+            </div>
+          </div>
+          <div style="padding: 16px 20px; border-bottom: 1px solid var(--border);">
+            <div style="font-size: 12px; font-weight: 600; color: var(--muted);">Daily Net Wallet Volume (₹)</div>
+            <div class="chart-bars" id="dailyChart"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Gym Branch</th>
+                  <th style="text-align:right;">Recharges (₹)</th>
+                  <th style="text-align:right;">Paid Deductions (₹)</th>
+                  <th style="text-align:right;">Admin Credits / Refunds (₹)</th>
+                  <th style="text-align:right;">Net Movement (₹)</th>
+                  <th style="text-align:right;">Transactions</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Action Modal (Gym Owner / Branch Actions Only) -->
+  <div class="modal-backdrop" id="actionModal">
+    <div class="modal">
+      <h3 id="modalTitle">Recharge Prepaid Wallet</h3>
+      <p id="modalDesc">Add prepaid funds to your assigned gym branch wallet.</p>
+
+      <div class="form-group">
+        <label>Assigned Gym Branch</label>
+        <select id="modalBranch"></select>
+      </div>
+
+      <div class="form-group">
+        <label>Transaction Type</label>
+        <select id="modalType">
+          <option value="Prepaid Recharge">Prepaid Wallet Recharge (Owner / Partner)</option>
+          <option value="Paid Activity Deduction">Paid Gym Portal Activity Deduction</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Amount (₹)</label>
+        <input type="number" id="modalAmount" min="1" placeholder="e.g. 5000" />
+      </div>
+
+      <div class="form-group">
+        <label>Activity / Reference Note</label>
+        <input type="text" id="modalNote" placeholder="e.g. UPI Wallet Top-up / WhatsApp & Biometric Pack" />
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitTransaction()">Confirm & Update Wallet</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Provisioned Gym Branches (Created by Super Admin; View & Operate only in Owner Console)
+    const branches = [
+      { id: 'branch_1', name: 'IronPulse — Andheri West', code: 'GYM-01', location: 'Andheri West, Mumbai', manager: 'Rohan Mehta', provisionedOn: '2026-01-12', status: 'Active', balance: 24500 },
+      { id: 'branch_2', name: 'IronPulse — Bandra East', code: 'GYM-02', location: 'Bandra East, Mumbai', manager: 'Sneha Nair', provisionedOn: '2026-03-05', status: 'Active', balance: 14200 },
+      { id: 'branch_3', name: 'IronPulse — Powai Hub', code: 'GYM-03', location: 'Powai, Mumbai', manager: 'Vikram Desai', provisionedOn: '2026-06-18', status: 'Active', balance: 31800 }
+    ];
+
+    let transactions = [
+      { id: 'TXN-1001', date: '2026-11-20', branchId: 'branch_1', type: 'Prepaid Recharge', note: 'Monthly Prepaid Wallet Top-Up', by: 'Gym Owner', amount: 20000, balanceAfter: 26000 },
+      { id: 'TXN-1002', date: '2026-11-21', branchId: 'branch_1', type: 'Paid Activity Deduction', note: 'Biometric Access & WhatsApp Renewal Alerts', by: 'Gym Portal Auto', amount: -2500, balanceAfter: 23500 },
+      { id: 'TXN-1003', date: '2026-11-21', branchId: 'branch_2', type: 'Prepaid Recharge', note: 'NEFT Prepaid Recharge', by: 'Branch Manager', amount: 15000, balanceAfter: 15000 },
+      { id: 'TXN-1004', date: '2026-11-22', branchId: 'branch_3', type: 'Super Admin Bonus', note: 'Platform Onboarding Incentive (Issued via Super Admin)', by: 'Super Admin Panel', amount: 5000, balanceAfter: 33000 },
+      { id: 'TXN-1005', date: '2026-11-23', branchId: 'branch_2', type: 'Paid Activity Deduction', note: 'Member KYC & Diet Plan SMS Pack', by: 'Gym Portal Auto', amount: -1200, balanceAfter: 13800 },
+      { id: 'TXN-1006', date: '2026-11-23', branchId: 'branch_2', type: 'Refund', note: 'Gateway Fee Refund (Issued via Super Admin)', by: 'Super Admin Panel', amount: 400, balanceAfter: 14200 },
+      { id: 'TXN-1007', date: '2026-11-24', branchId: 'branch_1', type: 'Super Admin Bonus', note: 'Partner Loyalty Credit (Issued via Super Admin)', by: 'Super Admin Panel', amount: 1000, balanceAfter: 24500 },
+      { id: 'TXN-1008', date: '2026-11-25', branchId: 'branch_3', type: 'Paid Activity Deduction', note: 'Lead Automation & Portal Paid Add-on', by: 'Gym Portal Auto', amount: -1200, balanceAfter: 31800 }
+    ];
+
+    function getAccessibleBranches() {
+      const role = document.getElementById('roleSelector').value;
+      if (role === 'owner') return branches;
+      return branches.filter(b => b.id === role);
+    }
+
+    function getSelectedBranchIds() {
+      const accessible = getAccessibleBranches();
+      const filterVal = document.getElementById('branchFilter').value;
+      if (filterVal === 'ALL') return accessible.map(b => b.id);
+      return accessible.filter(b => b.id === filterVal).map(b => b.id);
+    }
+
+    function onRoleChange() {
+      const accessible = getAccessibleBranches();
+      const branchFilter = document.getElementById('branchFilter');
+      branchFilter.innerHTML = accessible.length > 1
+        ? '<option value="ALL">All Assigned Branches</option>'
+        : '';
+      accessible.forEach(b => {
+        branchFilter.innerHTML += `<option value="${b.id}">${b.name} (${b.code})</option>`;
+      });
+      renderAll();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      ['wallets', 'branches', 'transactions', 'reports'].forEach(id => {
+        document.getElementById('tab-' + id).classList.toggle('hidden', id !== tabName);
+      });
+      renderAll();
+    }
+
+    function formatINR(num) {
+      return '₹' + Math.abs(num).toLocaleString('en-IN');
+    }
+
+    function renderWallets() {
+      const ids = getSelectedBranchIds();
+      const visibleBranches = branches.filter(b => ids.includes(b.id));
+      const visibleTx = transactions.filter(t => ids.includes(t.branchId));
+
+      const totalBal = visibleBranches.reduce((sum, b) => sum + b.balance, 0);
+      const totalRecharged = visibleTx.filter(t => t.type === 'Prepaid Recharge').reduce((s, t) => s + t.amount, 0);
+      const totalDeducted = visibleTx.filter(t => t.type === 'Paid Activity Deduction').reduce((s, t) => s + Math.abs(t.amount), 0);
+      const totalBonusRefund = visibleTx.filter(t => t.type === 'Super Admin Bonus' || t.type === 'Refund').reduce((s, t) => s + t.amount, 0);
+
+      document.getElementById('summaryStats').innerHTML = `
+        <div class="stat-box">
+          <div class="stat-title">Total Prepaid Balance</div>
+          <div class="stat-val" style="color: var(--primary);">${formatINR(totalBal)}</div>
+          <div class="stat-sub" style="color: var(--muted);">Across ${visibleBranches.length} assigned gym branch(es)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-title">Owner / Branch Recharges</div>
+          <div class="stat-val" style="color: var(--success);">+${formatINR(totalRecharged)}</div>
+          <div class="stat-sub" style="color: var(--muted);">Self-funded wallet top-ups</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-title">Paid Gym Activity Deductions</div>
+          <div class="stat-val" style="color: var(--danger);">-${formatINR(totalDeducted)}</div>
+          <div class="stat-sub" style="color: var(--muted);">SMS, Biometric & Portal add-ons</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-title">Admin Credits & Refunds</div>
+          <div class="stat-val" style="color: var(--warning);">+${formatINR(totalBonusRefund)}</div>
+          <div class="stat-sub" style="color: var(--muted);">Received from Super Admin</div>
+        </div>
+      `;
+
+      document.getElementById('walletCards').innerHTML = visibleBranches.map((b, idx) => `
+        <div class="wallet-card ${idx === 0 ? 'featured' : ''}">
+          <div class="wallet-top">
+            <div>
+              <div style="font-weight:700; font-size:16px;">${b.name}</div>
+              <div class="muted" style="font-size:12px; margin-top:2px;">Manager: ${b.manager}</div>
+            </div>
+            <span class="branch-pill">${b.code}</span>
+          </div>
+          <div class="balance-label muted">Available Prepaid Wallet</div>
+          <div class="balance-amount">${formatINR(b.balance)}</div>
+          <div class="wallet-actions">
+            <button class="btn ${idx === 0 ? 'btn-success' : 'btn-primary'}" onclick="openModal('recharge', '${b.id}')">+ Add Amount</button>
+            <button class="btn btn-outline" style="color:#0f172a;" onclick="viewBranchHistory('${b.id}')">Ledger History</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderBranchesTable() {
+      const ids = getSelectedBranchIds();
+      const visibleBranches = branches.filter(b => ids.includes(b.id));
+      const tbody = document.getElementById('branchTableBody');
+
+      tbody.innerHTML = visibleBranches.map(b => `
+        <tr>
+          <td style="font-weight:700;">${b.code}</td>
+          <td style="font-weight:600;">${b.name}</td>
+          <td>${b.location}</td>
+          <td>${b.manager}</td>
+          <td>${b.provisionedOn}</td>
+          <td><span class="badge badge-credit">${b.status}</span></td>
+          <td style="text-align:right; font-weight:700;">${formatINR(b.balance)}</td>
+          <td style="text-align:right;">
+            <button class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="openModal('recharge', '${b.id}')">Recharge</button>
+            <button class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="viewBranchHistory('${b.id}')">Ledger</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function viewBranchHistory(branchId) {
+      document.getElementById('branchFilter').value = branchId;
+      switchTab('transactions');
+    }
+
+    function renderTransactions() {
+      const ids = getSelectedBranchIds();
+      const query = document.getElementById('searchTx').value.toLowerCase();
+      const type = document.getElementById('typeFilter').value;
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+
+      const filtered = transactions.filter(t => {
+        if (!ids.includes(t.branchId)) return false;
+        if (type !== 'ALL' && t.type !== type) return false;
+        if (from && t.date < from) return false;
+        if (to && t.date > to) return false;
+        if (query && !(`${t.id} ${t.note} ${t.by} ${t.type}`.toLowerCase().includes(query))) return false;
+        return true;
+      }).slice().reverse();
+
+      const tbody = document.getElementById('txTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--muted);">No matching wallet transactions found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const branch = branches.find(b => b.id === t.branchId);
+        let badgeClass = 'badge-credit';
+        if (t.type === 'Paid Activity Deduction') badgeClass = 'badge-debit';
+        else if (t.type === 'Super Admin Bonus') badgeClass = 'badge-bonus';
+        else if (t.type === 'Refund') badgeClass = 'badge-refund';
+
+        const sign = t.amount >= 0 ? '+' : '-';
+        const color = t.amount >= 0 ? 'color:#059669;' : 'color:#dc2626;';
+
+        return `
+          <tr>
+            <td>${t.date}</td>
+            <td style="font-weight:600;">${t.id}</td>
+            <td>${branch ? branch.name : t.branchId}</td>
+            <td><span class="badge ${badgeClass}">${t.type}</span></td>
+            <td>${t.note}</td>
+            <td>${t.by}</td>
+            <td style="text-align:right; font-weight:700; ${color}">${sign}${formatINR(t.amount)}</td>
+            <td style="text-align:right; font-weight:600;">${formatINR(t.balanceAfter)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderReports() {
+      const ids = getSelectedBranchIds();
+      const from = document.getElementById('repFrom').value;
+      const to = document.getElementById('repTo').value;
+
+      const filtered = transactions.filter(t => {
+        if (!ids.includes(t.branchId)) return false;
+        if (from && t.date < from) return false;
+        if (to && t.date > to) return false;
+        return true;
+      });
+
+      const groups = {};
+      const dailyTotals = {};
+
+      filtered.forEach(t => {
+        const key = `${t.date}|${t.branchId}`;
+        if (!groups[key]) {
+          groups[key] = { date: t.date, branchId: t.branchId, recharge: 0, debit: 0, adj: 0, count: 0 };
+        }
+        if (t.type === 'Prepaid Recharge') groups[key].recharge += t.amount;
+        else if (t.type === 'Paid Activity Deduction') groups[key].debit += Math.abs(t.amount);
+        else groups[key].adj += t.amount;
+        groups[key].count += 1;
+
+        dailyTotals[t.date] = (dailyTotals[t.date] || 0) + Math.abs(t.amount);
+      });
+
+      const rows = Object.values(groups).sort((a, b) => b.date.localeCompare(a.date));
+
+      const totalNet = rows.reduce((s, r) => s + (r.recharge + r.adj - r.debit), 0);
+      document.getElementById('reportKpis').innerHTML = `
+        <div class="stat-box">
+          <div class="stat-title">Report Days Covered</div>
+          <div class="stat-val">${Object.keys(dailyTotals).length} Days</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-title">Total Ledger Entries</div>
+          <div class="stat-val">${filtered.length}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-title">Net Period Wallet Flow</div>
+          <div class="stat-val" style="color:${totalNet >= 0 ? 'var(--success)' : 'var(--danger)'};">${totalNet >= 0 ? '+' : '-'}${formatINR(totalNet)}</div>
+        </div>
+      `;
+
+      const dates = Object.keys(dailyTotals).sort();
+      const maxVal = Math.max(...Object.values(dailyTotals), 1);
+      document.getElementById('dailyChart').innerHTML = dates.length
+        ? dates.map(d => {
+            const pct = Math.max(12, Math.round((dailyTotals[d] / maxVal) * 100));
+            return `
+              <div class="bar-col">
+                <div class="bar-val">${formatINR(dailyTotals[d])}</div>
+                <div class="bar-fill" style="height:${pct}%;"></div>
+                <div class="bar-lbl">${d.slice(5)}</div>
+              </div>
+            `;
+          }).join('')
+        : '<div style="color:var(--muted); font-size:13px;">No activity in selected date range.</div>';
+
+      const tbody = document.getElementById('reportTableBody');
+      tbody.innerHTML = rows.length
+        ? rows.map(r => {
+            const branch = branches.find(b => b.id === r.branchId);
+            const net = r.recharge + r.adj - r.debit;
+            return `
+              <tr>
+                <td style="font-weight:600;">${r.date}</td>
+                <td>${branch ? branch.name : r.branchId}</td>
+                <td style="text-align:right; color:#059669;">+${formatINR(r.recharge)}</td>
+                <td style="text-align:right; color:#dc2626;">-${formatINR(r.debit)}</td>
+                <td style="text-align:right; color:#d97706;">+${formatINR(r.adj)}</td>
+                <td style="text-align:right; font-weight:700;">${net >= 0 ? '+' : '-'}${formatINR(net)}</td>
+                <td style="text-align:right;">${r.count}</td>
+              </tr>
+            `;
+          }).join('')
+        : `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--muted);">No report rows for selected filters.</td></tr>`;
+    }
+
+    function openModal(mode, branchId = null) {
+      const accessible = getAccessibleBranches();
+      const modalBranch = document.getElementById('modalBranch');
+      modalBranch.innerHTML = accessible.map(b => `<option value="${b.id}">${b.name} (${formatINR(b.balance)})</option>`).join('');
+      if (branchId) modalBranch.value = branchId;
+
+      const modalType = document.getElementById('modalType');
+
+      if (mode === 'deduct') {
+        modalType.value = 'Paid Activity Deduction';
+        document.getElementById('modalTitle').textContent = 'Deduct Paid Gym Portal Activity';
+        document.getElementById('modalDesc').textContent = 'Deduct balance from your assigned gym branch wallet for paid portal services.';
+      } else {
+        modalType.value = 'Prepaid Recharge';
+        document.getElementById('modalTitle').textContent = 'Recharge Prepaid Gym Wallet';
+        document.getElementById('modalDesc').textContent = 'Add prepaid balance into your assigned gym branch wallet.';
+      }
+
+      document.getElementById('modalAmount').value = '';
+      document.getElementById('modalNote').value = '';
+      document.getElementById('actionModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('actionModal').classList.remove('open');
+    }
+
+    function submitTransaction() {
+      const branchId = document.getElementById('modalBranch').value;
+      const type = document.getElementById('modalType').value;
+      const rawAmt = parseFloat(document.getElementById('modalAmount').value);
+      const note = document.getElementById('modalNote').value.trim() || type;
+
+      if (!rawAmt || rawAmt <= 0) {
+        showToast('Please enter a valid positive amount.');
+        return;
+      }
+
+      const branch = branches.find(b => b.id === branchId);
+      const isDebit = type === 'Paid Activity Deduction';
+
+      if (isDebit && branch.balance < rawAmt) {
+        showToast('Insufficient wallet balance for this paid activity!');
+        return;
+      }
+
+      const signedAmount = isDebit ? -rawAmt : rawAmt;
+      branch.balance += signedAmount;
+
+      const today = '2026-11-26';
+      const roleLabel = document.getElementById('roleSelector').value === 'owner' ? 'Gym Owner' : 'Branch Manager';
+
+      transactions.push({
+        id: 'TXN-' + (1001 + transactions.length),
+        date: today,
+        branchId,
+        type,
+        note,
+        by: isDebit ? 'Gym Portal Auto' : roleLabel,
+        amount: signedAmount,
+        balanceAfter: branch.balance
+      });
+
+      closeModal();
+      renderAll();
+      showToast(`${type} of ${formatINR(rawAmt)} recorded for ${branch.name}.`);
+    }
+
+    function resetFilters() {
+      document.getElementById('searchTx').value = '';
+      document.getElementById('typeFilter').value = 'ALL';
+      document.getElementById('dateFrom').value = '';
+      document.getElementById('dateTo').value = '';
+      renderTransactions();
+    }
+
+    function exportCSV(kind) {
+      let csv = '';
+      let filename = '';
+
+      if (kind === 'transactions') {
+        filename = 'gym-owner-wallet-history.csv';
+        csv = 'Date,Txn ID,Gym Branch,Type,Activity,Initiated By,Amount,Closing Balance\n';
+        const rows = document.querySelectorAll('#txTableBody tr');
+        rows.forEach(tr => {
+          const cols = Array.from(tr.querySelectorAll('td')).map(td => `"${td.innerText.replace(/"/g, '""')}"`);
+          if (cols.length > 1) csv += cols.join(',') + '\n';
+        });
+      } else {
+        filename = 'gym-owner-daywise-report.csv';
+        csv = 'Date,Gym Branch,Recharges,Paid Deductions,Admin Credits & Refunds,Net Movement,Transactions\n';
+        const rows = document.querySelectorAll('#reportTableBody tr');
+        rows.forEach(tr => {
+          const cols = Array.from(tr.querySelectorAll('td')).map(td => `"${td.innerText.replace(/"/g, '""')}"`);
+          if (cols.length > 1) csv += cols.join(',') + '\n';
+        });
+      }
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`);
+    }
+
+    function navigateModule(name, desc) {
+      showToast(`Opening ${name} — ${desc}`);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function renderAll() {
+      renderWallets();
+      renderBranchesTable();
+      renderTransactions();
+      renderReports();
+    }
+
+    // Initialize
+    onRoleChange();
+  </script>
+</body>
+</html>

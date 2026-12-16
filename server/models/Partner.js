@@ -5,6 +5,8 @@ const partnerSchema = new mongoose.Schema({
   vendorCode: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   name: { type: String, required: true },
+  role: { type: String, enum: ['partner', 'superadmin'], default: 'partner' },
+  tokenVersion: { type: Number, default: 0 },
   branches: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Branch' }],
 }, { timestamps: true });
 

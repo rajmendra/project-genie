@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Message from '../models/Message.js';
 import protect from '../middleware/auth.js';
+import { branchScope, assignedBranch } from '../services/branchScope.js';
 
 const router = Router();
 
@@ -8,7 +9,7 @@ router.get('/', protect, async (req, res) => {
   try {
     const { branch } = req.query;
     const filter = { partner: req.partner._id };
-    if (branch) filter.branch = branch;
+    filter.branch = branchScope(req, branch);
     const messages = await Message.find(filter)
       .populate('branch')
       .populate('partner', 'vendorCode name')
@@ -21,10 +22,11 @@ router.get('/', protect, async (req, res) => {
 
 router.post('/', protect, async (req, res) => {
   try {
+    const branch = assignedBranch(req);
     const message = await Message.create({
       to: 'Team Genie',
       type: 'email',
-      ...req.body,
+      subject: req.body.subject, body: req.body.body, branch: branch._id,
       partner: req.partner._id,
     });
     res.status(201).json(message);

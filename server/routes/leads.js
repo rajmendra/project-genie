@@ -4,8 +4,13 @@ import Admission from '../models/Admission.js';
 import Invoice from '../models/Invoice.js';
 import Message from '../models/Message.js';
 import Wallet from '../models/Wallet.js';
-import WalletTransaction from '../models/WalletTransaction.js';
+import mongoose from 'mongoose';
+import { randomUUID } from 'node:crypto';
+import { applyLedgerEntry } from '../services/walletLedger.js';
 import protect from '../middleware/auth.js';
+import { registerMember } from '../services/memberships.js';
+import { availablePackages } from '../services/packageCatalog.js';
+import { branchScope, assignedBranch } from '../services/branchScope.js';
 
 const router = Router();
 
@@ -13,18 +18,34 @@ const SMS_CHARGE = Number(process.env.SMS_CHARGE || 1);
 const WHATSAPP_CHARGE = Number(process.env.WHATSAPP_CHARGE || 2);
 const CLOSED_STAGES = ['Not Interested', 'Closed and lost', 'Wrong number', 'Joined Another Gym'];
 const ENROLLED_STAGES = ['Enrolled', 'Enrolled and proceeded'];
+const BUSINESS_TIME_ZONE = process.env.BUSINESS_TIME_ZONE || 'Asia/Dubai';
 
-const startOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-const endOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+const getFollowUpDayContext = (date = new Date()) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: BUSINESS_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date).filter(({ type }) => type !== 'literal').map(({ type, value }) => [type, value]),
+  );
+  const todayStart = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  return {
+    todayStart,
+    tomorrowStart: new Date(todayStart.getTime() + 24 * 60 * 60 * 1000),
+    currentTime: `${parts.hour}:${parts.minute}`,
+  };
+};
 
 const greetingTemplate = ({ leadName, gymName }) => (
   `Hello ${leadName}, thank you for your interest in ${gymName}. We have received your enquiry and our team will contact you shortly with the details.\n\nPowered by The Genie Fit App\n— Connecting your journey to the world’s finest fitness gyms, trainers, and wellness services.\n\nAvailable now on the Play Store & App Store`
 );
 
 const getFollowUpFilter = (bucket) => {
-  const now = new Date();
-  const todayStart = startOfDay(now);
-  const tomorrowStart = endOfDay(now);
+  const { todayStart, tomorrowStart, currentTime } = getFollowUpDayContext();
 
   if (bucket === 'today') return { status: 'active', followUpDate: { $gte: todayStart, $lt: tomorrowStart } };
   if (bucket === 'upcoming') return { status: 'active', followUpDate: { $gte: tomorrowStart } };
@@ -33,7 +54,7 @@ const getFollowUpFilter = (bucket) => {
       status: 'active',
       $or: [
         { followUpDate: { $lt: todayStart } },
-        { followUpDate: { $gte: todayStart, $lt: tomorrowStart }, followUpTime: { $lt: now.toTimeString().slice(0, 5) } },
+        { followUpDate: { $gte: todayStart, $lt: tomorrowStart }, followUpTime: { $lt: currentTime } },
       ],
     };
   }
@@ -42,61 +63,37 @@ const getFollowUpFilter = (bucket) => {
   return {};
 };
 
-const buildInvoiceNo = () => {
-  const date = new Date();
-  const stamp = date.toISOString().slice(0, 10).replaceAll('-', '');
-  return `INV-${stamp}-${Date.now().toString().slice(-6)}`;
-};
-
 async function debitGreetingWallet({ partner, branch, channels, leadName, gymName, phoneNumber, whatsappNumber }) {
   const charges = channels.map((channel) => ({
     channel,
     amount: channel === 'sms' ? SMS_CHARGE : WHATSAPP_CHARGE,
   }));
   const totalCharge = charges.reduce((sum, item) => sum + item.amount, 0);
-  let wallet = await Wallet.findOne({ partner, branch });
-
-  if (!wallet || wallet.balance < totalCharge) {
-    const balance = wallet?.balance || 0;
-    const err = new Error(`Insufficient wallet balance. Required ₹${totalCharge}, available ₹${balance}.`);
-    err.statusCode = 400;
-    throw err;
-  }
-
   const message = greetingTemplate({ leadName, gymName });
-  const greetings = [];
-  for (const charge of charges) {
-    wallet.balance -= charge.amount;
-    await wallet.save();
-    await WalletTransaction.create({
-      wallet: wallet._id,
-      partner,
-      branch,
-      type: 'debit',
-      amount: charge.amount,
-      description: `${charge.channel.toUpperCase()} greeting sent to ${leadName}`,
-      referenceId: `lead-greeting-${Date.now()}`,
-      balanceAfter: wallet.balance,
-    });
-    await Message.create({
-      partner,
-      branch,
-      to: charge.channel === 'sms' ? phoneNumber : whatsappNumber,
-      subject: 'Lead greeting',
-      body: message,
-      type: charge.channel,
-      status: 'sent',
-    });
-    greetings.push({ ...charge, status: 'sent', message });
-  }
-  return greetings;
+  const reference = randomUUID();
+  return mongoose.connection.transaction(async (session) => {
+    const wallet = await Wallet.findOne({ partner, branch }).session(session);
+    if (!wallet || wallet.balance < totalCharge) throw Object.assign(new Error(`Insufficient wallet balance. Required ₹${totalCharge}, available ₹${wallet?.balance || 0}.`), { statusCode: 400 });
+    const greetings = [];
+    for (const charge of charges) {
+      if (charge.amount > 0) await applyLedgerEntry({ partner, branch, type: 'debit', amount: charge.amount,
+        category: 'Paid Activity Deduction', actorName: gymName, operationKey: `${reference}-${charge.channel}`, session,
+        description: `${charge.channel.toUpperCase()} greeting for ${leadName}`,
+      });
+      await Message.create([{ partner, branch, to: charge.channel === 'sms' ? phoneNumber : whatsappNumber,
+        subject: 'Lead greeting', body: message, type: charge.channel, status: 'sent',
+      }], { session });
+      greetings.push({ ...charge, status: 'sent', message });
+    }
+    return greetings;
+  });
 }
 
 router.get('/', protect, async (req, res) => {
   try {
     const { branch, bucket, stage, search } = req.query;
     const filter = { partner: req.partner._id, ...getFollowUpFilter(bucket) };
-    if (branch) filter.branch = branch;
+    filter.branch = branchScope(req, branch);
     if (stage) filter.stage = stage;
     if (search) {
       filter.$or = [
@@ -116,33 +113,33 @@ router.get('/stats', protect, async (req, res) => {
   try {
     const { branch } = req.query;
     const base = { partner: req.partner._id };
-    if (branch) base.branch = branch;
+    base.branch = branchScope(req, branch);
     const today = { ...base, ...getFollowUpFilter('today') };
     const upcoming = { ...base, ...getFollowUpFilter('upcoming') };
-    const now = new Date();
+    const { todayStart: followUpTodayStart, tomorrowStart: followUpTomorrowStart, currentTime } = getFollowUpDayContext();
     const todayOverdue = {
       ...base,
       status: 'active',
-      followUpDate: { $gte: startOfDay(now), $lt: endOfDay(now) },
-      followUpTime: { $lt: now.toTimeString().slice(0, 5) },
+      followUpDate: { $gte: followUpTodayStart, $lt: followUpTomorrowStart },
+      followUpTime: { $lt: currentTime },
     };
-    const [totalLeads, todayFollowUps, upcomingFollowUps, overdueFollowUps, enrollments, disqualified, admissions] = await Promise.all([
+    const [totalLeads, todayFollowUps, upcomingFollowUps, overdueFollowUps, enrollments, disqualified, invoices] = await Promise.all([
       Lead.countDocuments(base),
       Lead.countDocuments(today),
       Lead.countDocuments(upcoming),
       Lead.countDocuments(todayOverdue),
       Lead.countDocuments({ ...base, status: 'enrolled' }),
       Lead.countDocuments({ ...base, stage: 'Disqualified' }),
-      Admission.find(base),
+      Invoice.find(base),
     ]);
-    const todayStart = startOfDay();
-    const monthlyStart = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
-    const todayCollection = admissions
-      .filter((item) => item.createdAt >= todayStart)
-      .reduce((sum, item) => sum + item.paidAmount, 0);
-    const monthlyCollection = admissions
-      .filter((item) => item.createdAt >= monthlyStart)
-      .reduce((sum, item) => sum + item.paidAmount, 0);
+    const collectionDate = new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const currentDay = collectionDate.format(new Date());
+    const todayCollection = invoices
+      .filter((item) => collectionDate.format(item.invoiceDate) === currentDay)
+      .reduce((sum, item) => sum + item.amountPaid, 0);
+    const monthlyCollection = invoices
+      .filter((item) => collectionDate.format(item.invoiceDate).slice(0, 7) === currentDay.slice(0, 7))
+      .reduce((sum, item) => sum + item.amountPaid, 0);
     res.json({
       totalLeads,
       todayFollowUps,
@@ -159,6 +156,7 @@ router.get('/stats', protect, async (req, res) => {
   }
 });
 
+router.get('/packages', protect, availablePackages);
 router.get('/:id', protect, async (req, res) => {
   try {
     const lead = await Lead.findOne({ _id: req.params.id, partner: req.partner._id }).populate('branch');
@@ -174,6 +172,7 @@ router.get('/:id', protect, async (req, res) => {
 router.post('/', protect, async (req, res) => {
   try {
     const { greetingMode, ...payload } = req.body;
+    assignedBranch(req, payload.branch);
     if (!payload.initialInterest) delete payload.initialInterest;
     const duplicate = await Lead.findOne({
       partner: req.partner._id,
@@ -244,43 +243,14 @@ router.post('/:id/admission', protect, async (req, res) => {
     const lead = await Lead.findOne({ _id: req.params.id, partner: req.partner._id });
     if (!lead) return res.status(404).json({ message: 'Lead not found' });
 
-    const totalAmount = Number(req.body.totalAmount);
-    const discount = Number(req.body.discount || 0);
-    const paidAmount = Number(req.body.paidAmount);
-    const balanceAmount = Math.max(totalAmount - discount - paidAmount, 0);
-
-    const admission = await Admission.create({
-      ...req.body,
-      partner: req.partner._id,
-      branch: lead.branch,
-      lead: lead._id,
-      phoneNumber: req.body.phoneNumber || lead.phoneNumber,
-      balanceAmount,
-    });
-
-    const invoice = await Invoice.create({
-      partner: req.partner._id,
-      branch: lead.branch,
-      lead: lead._id,
-      admission: admission._id,
-      invoiceNo: buildInvoiceNo(),
-      gymName: req.partner.name,
-      memberName: admission.memberName,
-      phoneNumber: admission.phoneNumber,
-      membershipType: admission.membershipType,
-      amountPaid: admission.paidAmount,
-      balanceAmount: admission.balanceAmount,
-      paymentMode: admission.paymentMode,
-    });
-
-    lead.stage = 'Enrolled and proceeded';
-    lead.status = 'enrolled';
-    lead.lastRemark = 'Admission Taken / Membership Taken';
-    await lead.save();
-
-    res.status(201).json({ admission, invoice, lead });
+    const branch = req.partner.branches.find((item) => String(item._id) === String(lead.branch));
+    if (!branch) return res.status(403).json({ message: 'Branch not accessible.' });
+    res.status(201).json(await registerMember({
+      payload: { ...req.body, name: req.body.memberName || lead.leadName, phoneNumber: req.body.phoneNumber || lead.phoneNumber, whatsappNumber: lead.whatsappNumber, email: lead.email },
+      partner: req.partner, branch, lead, legacy: true,
+    }));
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.code === 11000 ? 409 : error.status || 400).json({ message: error.code === 11000 ? 'This member is already registered.' : error.message });
   }
 });
 

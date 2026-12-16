@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM - Add Member</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 font-sans text-gray-800">
+
+    <div class="max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-6 md:p-10">
+        <div class="border-b pb-4 mb-6">
+            <h2 class="text-2xl font-bold text-gray-900">Add New Member</h2>
+            <p class="text-sm text-gray-500 mt-1">Enter member details, membership plan, and payment information.</p>
+        </div>
+        
+        <form id="addMemberForm" class="space-y-10">
+            
+            <!-- Member Details -->
+            <section>
+                <h3 class="text-lg font-semibold text-gray-700 mb-4 flex items-center">
+                    <span class="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm">1</span>
+                    Member Details
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Name <span class="text-red-500">*</span></label>
+                        <input type="text" id="name" required class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="First Name" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Surname</label>
+                        <input type="text" id="surname" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Last Name" />
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                        <input type="tel" id="phoneNumber" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="+91 00000 00000" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">WhatsApp Number</label>
+                        <input type="tel" id="whatsappNumber" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors" placeholder="+91 00000 00000" />
+                        <div class="mt-2 flex items-center">
+                            <input type="checkbox" id="isWhatsAppSame" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
+                            <label for="isWhatsAppSame" class="ml-2 text-sm text-gray-600 cursor-pointer">Same as Contact Number</label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                        <input type="email" id="email" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="member@example.com" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Document Ref. Number</label>
+                        <input type="text" id="documentRef" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="e.g. Aadhar Number" />
+                    </div>
+
+                    <div class="md:col-span-2 flex flex-col md:flex-row gap-5">
+                        <div class="flex-grow">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                            <textarea id="address" rows="2" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Full residential address"></textarea>
+                        </div>
+                        <div class="w-full md:w-1/3">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Pin Code</label>
+                            <input type="text" id="pinCode" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="400001" />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Membership Details -->
+            <section>
+                <h3 class="text-lg font-semibold text-gray-700 mb-4 flex items-center">
+                    <span class="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm">2</span>
+                    Membership Details
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Plan Type</label>
+                        <select id="planType" class="w-full border border-gray-300 rounded-md p-2.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <option value="1">1 Month</option>
+                            <option value="2">2 Months</option>
+                            <option value="3">Quarter (3 Months)</option>
+                            <option value="6">Half Year (6 Months)</option>
+                            <option value="12">Annual (12 Months)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                        <input type="date" id="startDate" class="w-full border border-gray-300 rounded-md p-2.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">End Date (Auto)</label>
+                        <input type="date" id="endDate" readonly class="w-full border border-gray-200 rounded-md p-2.5 bg-gray-100 text-gray-500 cursor-not-allowed" />
+                    </div>
+                </div>
+            </section>
+
+            <!-- Payment Details -->
+            <section>
+                <h3 class="text-lg font-semibold text-gray-700 mb-4 flex items-center">
+                    <span class="bg-blue-100 text-blue-700 w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm">3</span>
+                    Payment Details
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Total Amount (₹)</label>
+                        <input type="number" id="totalAmount" min="0" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="0.00" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Paid Amount (₹)</label>
+                        <input type="number" id="paidAmount" min="0" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-colors" placeholder="0.00" />
+                        <div class="mt-2 flex items-center">
+                            <input type="checkbox" id="isPaidFull" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
+                            <label for="isPaidFull" class="ml-2 text-sm text-gray-600 cursor-pointer">Paid Full Amount</label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Balance Due Amount (₹)</label>
+                        <input type="text" id="balanceDue" readonly class="w-full border border-red-200 rounded-md p-2.5 bg-red-50 text-red-600 font-bold cursor-not-allowed" value="0.00" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Estimated Date</label>
+                        <input type="date" id="paymentEstimatedDate" class="w-full border border-gray-300 rounded-md p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                        <p class="text-xs text-gray-500 mt-1">Date when the balance is expected to be cleared.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Submit Action -->
+            <div class="pt-6 border-t border-gray-200">
+                <button type="submit" class="w-full md:w-auto md:px-12 md:float-right bg-blue-600 text-white font-bold py-3 rounded-md hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 transition duration-200 shadow-md">
+                    Add Member
+                </button>
+                <div class="clear-both"></div>
+            </div>
+        </form>
+    </div>
+
+    <!-- JavaScript for Form Logic -->
+    <script>
+        // DOM Elements
+        const form = document.getElementById('addMemberForm');
+        
+        const phoneNumber = document.getElementById('phoneNumber');
+        const whatsappNumber = document.getElementById('whatsappNumber');
+        const isWhatsAppSame = document.getElementById('isWhatsAppSame');
+        
+        const planType = document.getElementById('planType');
+        const startDate = document.getElementById('startDate');
+        const endDate = document.getElementById('endDate');
+        
+        const totalAmount = document.getElementById('totalAmount');
+        const paidAmount = document.getElementById('paidAmount');
+        const isPaidFull = document.getElementById('isPaidFull');
+        const balanceDue = document.getElementById('balanceDue');
+
+        // Logic: Same as Contact Number
+        isWhatsAppSame.addEventListener('change', function() {
+            if (this.checked) {
+                whatsappNumber.value = phoneNumber.value;
+                whatsappNumber.readOnly = true;
+                whatsappNumber.classList.add('bg-gray-100', 'cursor-not-allowed');
+            } else {
+                whatsappNumber.value = '';
+                whatsappNumber.readOnly = false;
+                whatsappNumber.classList.remove('bg-gray-100', 'cursor-not-allowed');
+            }
+        });
+
+        phoneNumber.addEventListener('input', function() {
+            if (isWhatsAppSame.checked) {
+                whatsappNumber.value = this.value;
+            }
+        });
+
+        // Logic: Auto-calculate End Date
+        function calculateEndDate() {
+            if (startDate.value && planType.value) {
+                const date = new Date(startDate.value);
+                const monthsToAdd = parseInt(planType.value);
+                date.setMonth(date.getMonth() + monthsToAdd);
+                
+                // Format back to YYYY-MM-DD
+                const yyyy = date.getFullYear();
+                const mm = String(date.getMonth() + 1).padStart(2, '0');
+                const dd = String(date.getDate()).padStart(2, '0');
+                endDate.value = `${yyyy}-${mm}-${dd}`;
+            } else {
+                endDate.value = '';
+            }
+        }
+        startDate.addEventListener('change', calculateEndDate);
+        planType.addEventListener('change', calculateEndDate);
+
+        // Logic: Paid Full Amount & Balance Calculation
+        function calculateBalance() {
+            const total = parseFloat(totalAmount.value) || 0;
+            const paid = parseFloat(paidAmount.value) || 0;
+            const balance = total - paid;
+            balanceDue.value = balance > 0 ? balance.toFixed(2) : "0.00";
+        }
+
+        isPaidFull.addEventListener('change', function() {
+            if (this.checked) {
+                paidAmount.value = totalAmount.value;
+                paidAmount.readOnly = true;
+                paidAmount.classList.add('bg-gray-100', 'cursor-not-allowed');
+            } else {
+                paidAmount.readOnly = false;
+                paidAmount.classList.remove('bg-gray-100', 'cursor-not-allowed');
+            }
+            calculateBalance();
+        });
+
+        totalAmount.addEventListener('input', function() {
+            if (isPaidFull.checked) {
+                paidAmount.value = this.value;
+            }
+            calculateBalance();
+        });
+        
+        paidAmount.addEventListener('input', calculateBalance);
+
+        // Form Submission Simulation
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('Member details saved successfully!');
+            form.reset();
+            calculateBalance();
+            calculateEndDate();
+        });
+    </script>
+</body>
+</html>

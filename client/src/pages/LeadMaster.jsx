@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useBranch } from '../context/BranchContext';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { addMonths as membershipEndDate } from '../utils/membership';
+import { RecordGym, FilterBar, matchesFilter } from '../components/WorkspaceUI';
 import {
   HiOutlinePhone,
   HiOutlineChatAlt2,
@@ -102,23 +105,9 @@ const MESSAGE_TEMPLATES = [
   },
 ];
 
-const FOLLOW_UP_FILTERS = [
-  'New Lead',
-  'Follow-Up',
-  'Interested',
-  'Not Interested',
-  'Enrolled',
-  'Closed and lost',
-  'Call Back Later',
-  'Ringing but No Answer',
-  'Call Busy',
-  'Switched Off',
-  'Wrong number',
-  'Joined Another Gym',
-  'Enrolled and proceeded',
-  'Need time to think',
-  'Budget Issue',
-];
+// Keep the data filter identical to the Action menu. "All Leads" is rendered
+// separately above these options.
+const FOLLOW_UP_FILTERS = STAGES;
 
 const LEGACY_STAGE_MAP = {
   Contacted: 'Follow-Up',
@@ -137,11 +126,18 @@ const buildMessage = ({ templateKey = 'new-lead', clientName = '{ClientName}', g
   return `${template.body.replaceAll('{ClientName}', clientName).replaceAll('{GymName}', gymName)}\n\n${MESSAGE_SIGNATURE}`;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const localDateValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const today = () => localDateValue(new Date());
 const addDays = (days) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return localDateValue(date);
 };
 
 function Badge({ children, tone = 'gray' }) {
@@ -165,27 +161,28 @@ export default function LeadMaster() {
   const [selectedLead, setSelectedLead] = useState(null);
   const [historyLead, setHistoryLead] = useState(null);
   const [admissionLead, setAdmissionLead] = useState(null);
+  const [manageFilters, setManageFilters] = useState({});
 
-  const fetchLeads = () => {
+  const fetchLeads = useCallback(() => {
     if (!selectedBranch) return;
     const params = { branch: selectedBranch._id };
     if (activeTab === 'manage') params.bucket = bucket;
     api.get('/leads', { params })
       .then(({ data }) => setLeads(data))
       .catch(() => setLeads([]));
-  };
+  }, [selectedBranch, activeTab, bucket]);
 
-  const fetchStats = () => {
+  const fetchStats = useCallback(() => {
     if (!selectedBranch) return;
     api.get('/leads/stats', { params: { branch: selectedBranch._id } })
       .then(({ data }) => setStats(data))
       .catch(() => setStats(null));
-  };
+  }, [selectedBranch]);
 
   useEffect(() => {
     fetchLeads();
     fetchStats();
-  }, [selectedBranch, bucket, activeTab]);
+  }, [fetchLeads, fetchStats]);
 
   const tabs = [
     { key: 'add', label: 'Add Lead' },
@@ -224,14 +221,14 @@ export default function LeadMaster() {
       </div>
 
       {activeTab === 'add' && (
-        <AddLeadForm
-          branchId={selectedBranch?._id}
+        <RecordGym>{(branch) => <AddLeadForm
+          branchId={branch._id}
           onSuccess={() => {
             setActiveTab('manage');
             fetchLeads();
             fetchStats();
           }}
-        />
+        />}</RecordGym>
       )}
 
       {activeTab === 'manage' && (
@@ -249,7 +246,8 @@ export default function LeadMaster() {
               </button>
             ))}
           </div>
-          <LeadTable leads={leads} bucket={bucket} onAction={setSelectedLead} onHistory={setHistoryLead} onAdmission={setAdmissionLead} />
+          <FilterBar value={manageFilters} onChange={setManageFilters} dates placeholder="Search leads" fields={[{ key: 'stage', label: 'All stages', options: STAGES }]} />
+          <LeadTable leads={leads.filter((lead) => matchesFilter(lead, manageFilters, [lead.leadName, lead.phoneNumber, lead.whatsappNumber, lead.email], lead.followUpDate) && (!manageFilters.stage || lead.stage === manageFilters.stage))} bucket={bucket} onAction={setSelectedLead} onHistory={setHistoryLead} onAdmission={setAdmissionLead} />
         </div>
       )}
 
@@ -289,7 +287,6 @@ export default function LeadMaster() {
           lead={admissionLead}
           onClose={() => setAdmissionLead(null)}
           onSuccess={() => {
-            setAdmissionLead(null);
             fetchLeads();
             fetchStats();
           }}
@@ -903,12 +900,17 @@ function HistoryValue({ label, value }) {
 }
 
 function AdmissionModal({ lead, onClose, onSuccess }) {
+  const [packages, setPackages] = useState([]);
   const [invoice, setInvoice] = useState(null);
+  const [memberId, setMemberId] = useState(null);
+  const [error, setError] = useState('');
+  const [requestKey] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState({
     memberName: lead.leadName,
     phoneNumber: lead.phoneNumber,
     membershipType: 'General',
     packageName: '',
+    packageId: '',
     membershipDuration: '1 Month',
     startDate: today(),
     endDate: addDays(30),
@@ -919,20 +921,39 @@ function AdmissionModal({ lead, onClose, onSuccess }) {
     paymentRemark: '',
   });
   const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get('/leads/packages', { params: { branch: lead.branch?._id || lead.branch } })
+      .then(({ data }) => { if (active) setPackages(data); })
+      .catch(() => { if (active) setError('Unable to load gym packages. Close and reopen admission to retry.'); });
+    return () => { active = false; };
+  }, [lead.branch]);
+  const choosePackage = (id) => {
+    const plan = packages.find((item) => item._id === id);
+    setForm((current) => plan ? { ...current, packageId: id, packageName: plan.name, membershipType: plan.category,
+      membershipDuration: `${plan.planMonths} Month${plan.planMonths > 1 ? 's' : ''}`, totalAmount: plan.price,
+      endDate: membershipEndDate(current.startDate, plan.planMonths), discount: 0, paidAmount: '',
+    } : { ...current, packageId: '' });
+  };
   const balance = Math.max(Number(form.totalAmount || 0) - Number(form.discount || 0) - Number(form.paidAmount || 0), 0);
 
   const submitAdmission = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     try {
       const { data } = await api.post(`/leads/${lead._id}/admission`, {
         ...form,
+        requestKey,
         totalAmount: Number(form.totalAmount),
         discount: Number(form.discount || 0),
         paidAmount: Number(form.paidAmount),
       });
       setInvoice(data.invoice);
+      setMemberId(data.member._id);
       onSuccess();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to save admission. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -952,23 +973,32 @@ function AdmissionModal({ lead, onClose, onSuccess }) {
             <p><span className="text-gray-500">Payment:</span> {invoice.paymentMode}</p>
           </div>
           <button onClick={onClose} className="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg transition">Close</button>
+          <Link to={`/member-master/${memberId}`} className="block text-center text-sm font-medium text-orange-600">View Member & Invoices</Link>
         </div>
       ) : (
         <form onSubmit={submitAdmission} className="space-y-4">
+          {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+          {packages.length > 0 && <Field label="Gym Membership Package"><select aria-label="Gym Membership Package" value={form.packageId} onChange={(event) => choosePackage(event.target.value)} className={inputClass}>
+            <option value="">Custom membership</option>
+            {packages.map((plan) => <option key={plan._id} value={plan._id}>{plan.name} | {plan.planMonths} month(s) | ₹{plan.price.toLocaleString('en-IN')}</option>)}
+          </select></Field>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Member Name"><input value={form.memberName} onChange={(e) => setForm({ ...form, memberName: e.target.value })} required className={inputClass} /></Field>
             <Field label="Phone Number"><input value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} required className={inputClass} /></Field>
-            <Field label="Membership Type"><input value={form.membershipType} onChange={(e) => setForm({ ...form, membershipType: e.target.value })} required className={inputClass} /></Field>
-            <Field label="Package Name"><input value={form.packageName} onChange={(e) => setForm({ ...form, packageName: e.target.value })} required className={inputClass} /></Field>
-            <Field label="Membership Duration"><input value={form.membershipDuration} onChange={(e) => setForm({ ...form, membershipDuration: e.target.value })} required className={inputClass} /></Field>
+            <Field label="Membership Type"><input value={form.membershipType} readOnly={Boolean(form.packageId)} onChange={(e) => setForm({ ...form, membershipType: e.target.value })} required className={inputClass} /></Field>
+            <Field label="Package Name"><input value={form.packageName} readOnly={Boolean(form.packageId)} onChange={(e) => setForm({ ...form, packageName: e.target.value })} required className={inputClass} /></Field>
+            <Field label="Membership Duration"><input value={form.membershipDuration} readOnly={Boolean(form.packageId)} onChange={(e) => setForm({ ...form, membershipDuration: e.target.value })} required className={inputClass} /></Field>
             <Field label="Payment Mode">
               <select value={form.paymentMode} onChange={(e) => setForm({ ...form, paymentMode: e.target.value })} className={inputClass}>
                 {['Cash', 'UPI', 'Card', 'Bank Transfer'].map((mode) => <option key={mode}>{mode}</option>)}
               </select>
             </Field>
-            <Field label="Start Date"><input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required className={inputClass} /></Field>
-            <Field label="End Date"><input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required className={inputClass} /></Field>
-            <Field label="Total Amount"><input type="number" min="0" value={form.totalAmount} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} required className={inputClass} /></Field>
+            <Field label="Start Date"><input type="date" value={form.startDate} onChange={(e) => {
+              const plan = packages.find((item) => item._id === form.packageId);
+              setForm({ ...form, startDate: e.target.value, ...(plan ? { endDate: membershipEndDate(e.target.value, plan.planMonths) } : {}) });
+            }} required className={inputClass} /></Field>
+            <Field label="End Date"><input type="date" value={form.endDate} readOnly={Boolean(form.packageId)} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required className={inputClass} /></Field>
+            <Field label="Total Amount"><input type="number" min="0" step="0.01" value={form.totalAmount} readOnly={Boolean(form.packageId)} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} required className={inputClass} /></Field>
             <Field label="Discount"><input type="number" min="0" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className={inputClass} /></Field>
             <Field label="Paid Amount"><input type="number" min="0" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} required className={inputClass} /></Field>
             <Field label="Balance Amount"><input value={`₹${balance.toLocaleString()}`} disabled className={`${inputClass} bg-gray-50`} /></Field>

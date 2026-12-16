@@ -7,10 +7,11 @@ export default function ViewBalance() {
   const [wallets, setWallets] = useState([]);
 
   useEffect(() => {
-    api.get('/wallet/balance')
+    if (!selectedBranch?._id) return;
+    api.get('/wallet/balance', { params: { branch: selectedBranch._id } })
       .then(({ data }) => setWallets(data))
       .catch(() => {});
-  }, []);
+  }, [selectedBranch?._id]);
 
   return (
     <div className="space-y-6">

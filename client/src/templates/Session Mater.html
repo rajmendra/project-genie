@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Session Master - Gym Management</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --online-bg: #dcfce7;
+      --online-text: #15803d;
+      --offline-bg: #e0f2fe;
+      --offline-text: #0369a1;
+      --warning-bg: #fef2f2;
+      --warning-text: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1150px;
+      margin: 0 auto;
+    }
+
+    /* Header & Controls */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      background: var(--card-bg);
+      padding: 20px 24px;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+
+    .header-title h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .header-title p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .clock-box {
+      background: #f1f5f9;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-main);
+    }
+
+    .slot-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    select, input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.875rem;
+      outline: none;
+    }
+
+    /* QR Scan Simulator Bar */
+    .scan-panel {
+      background: var(--card-bg);
+      padding: 16px 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .scan-panel-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scan-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    .badge-count {
+      background: #e2e8f0;
+      color: var(--text-main);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+
+    .tab-btn.active .badge-count {
+      background: #dbeafe;
+      color: var(--primary);
+    }
+
+    .sort-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-bottom: 8px;
+    }
+
+    /* Table Card */
+    .table-card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      background: #f8fafc;
+      padding: 14px 16px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.ending-soon {
+      background-color: #fffbfa;
+    }
+
+    /* Pills & Badges */
+    .type-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .type-online {
+      background: var(--online-bg);
+      color: var(--online-text);
+    }
+
+    .type-offline {
+      background: var(--offline-bg);
+      color: var(--offline-text);
+    }
+
+    .time-left {
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-block;
+      background: #f1f5f9;
+      color: var(--text-main);
+    }
+
+    .time-left.urgent {
+      background: var(--warning-bg);
+      color: var(--warning-text);
+    }
+
+    .status-completed {
+      color: #16a34a;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px !important;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Top Header -->
+  <div class="header">
+    <div class="header-title">
+      <h1>Session Master</h1>
+      <p>Live QR Check-In Tracking & Same-Day Session History</p>
+    </div>
+    <div class="header-controls">
+      <div class="slot-selector">
+        <label for="slotDuration"><strong>Default Gym Slot:</strong></label>
+        <select id="slotDuration">
+          <option value="60">1 Hour (60 Mins)</option>
+          <option value="90" selected>1.5 Hours (90 Mins - Ideal)</option>
+        </select>
+      </div>
+      <div class="clock-box" id="liveClock">Loading time...</div>
+    </div>
+  </div>
+
+  <!-- Simulate QR Code Entry Panel -->
+  <div class="scan-panel">
+    <div class="scan-panel-title">
+      <span>📷 Simulate Entry QR Code Scan</span>
+    </div>
+    <form class="scan-form" id="qrScanForm">
+      <input type="text" id="memberIdInput" placeholder="Member ID (e.g. MEM-109)" required>
+      <input type="text" id="memberNameInput" placeholder="Member Name" required>
+      <select id="memberTypeInput">
+        <option value="Offline">Offline (Gym Member Master)</option>
+        <option value="Online">Online (App Pay-Per-Use)</option>
+      </select>
+      <button type="submit" class="btn">+ Scan QR Entry</button>
+    </form>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs-bar">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabActiveBtn" onclick="switchTab('active')">
+        Active Sessions <span class="badge-count" id="activeCount">0</span>
+      </button>
+      <button class="tab-btn" id="tabHistoryBtn" onclick="switchTab('history')">
+        Past History (Today) <span class="badge-count" id="historyCount">0</span>
+      </button>
+    </div>
+    <div class="sort-hint" id="sortHint">
+      ⚡ Sorted by: <strong>Ending Soonest First</strong> (Fresh scans appear at the bottom)
+    </div>
+  </div>
+
+  <!-- Active Sessions Table -->
+  <div class="table-card" id="activeSection">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Member ID</th>
+          <th>Member Name</th>
+          <th>Member Type</th>
+          <th>Date</th>
+          <th>In-Time (QR Scan)</th>
+          <th>Auto Out-Time</th>
+          <th>Remaining Time</th>
+        </tr>
+      </thead>
+      <tbody id="activeTableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Past History Table (Same-Day Completed) -->
+  <div class="table-card" id="historySection" style="display: none;">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Member ID</th>
+          <th>Member Name</th>
+          <th>Member Type</th>
+          <th>Date</th>
+          <th>In-Time</th>
+          <th>Out-Time</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="historyTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const now = new Date();
+
+  // Helper to create timestamps relative to current time for realistic demo data
+  function minutesFromNow(mins) {
+    return new Date(now.getTime() + mins * 60000);
+  }
+
+  // Initial Sample Data matching the voice note's scenario
+  let sessions = [
+    {
+      id: "MEM-104",
+      name: "Zaid Shaikh",
+      type: "Offline",
+      inTime: minutesFromNow(-87), // Scanned 87 mins ago
+      outTime: minutesFromNow(3),  // Ends in 3 mins (Shows at very top)
+      status: "active"
+    },
+    {
+      id: "APP-882",
+      name: "Rohan Verma",
+      type: "Online",
+      inTime: minutesFromNow(-84), // Scanned 84 mins ago
+      outTime: minutesFromNow(6),  // Ends in 6 mins (Shows second)
+      status: "active"
+    },
+    {
+      id: "MEM-219",
+      name: "Aamir Khan",
+      type: "Offline",
+      inTime: minutesFromNow(-55),
+      outTime: minutesFromNow(35), // Ends in 35 mins
+      status: "active"
+    },
+    {
+      id: "APP-905",
+      name: "Priya Nair",
+      type: "Online",
+      inTime: minutesFromNow(-12),
+      outTime: minutesFromNow(78), // Fresh scan near bottom
+      status: "active"
+    },
+    {
+      id: "MEM-052",
+      name: "Salman Patel",
+      type: "Offline",
+      inTime: minutesFromNow(-150),
+      outTime: minutesFromNow(-60), // Already completed earlier today
+      status: "completed"
+    },
+    {
+      id: "APP-710",
+      name: "Vikram Desai",
+      type: "Online",
+      inTime: minutesFromNow(-190),
+      outTime: minutesFromNow(-100), // Already completed earlier today
+      status: "completed"
+    }
+  ];
+
+  let currentTab = 'active';
+
+  function formatDate(dateObj) {
+    return dateObj.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+
+  function formatTime(dateObj) {
+    return dateObj.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  }
+
+  function renderTables() {
+    const currentTime = new Date();
+
+    // Automatically shift expired Active Sessions to Past History
+    sessions.forEach(session => {
+      if (session.status === 'active' && session.outTime <= currentTime) {
+        session.status = 'completed';
+      }
+    });
+
+    // 1. Filter & Sort Active Sessions: Shortest remaining time at the top, fresh scan at bottom
+    const activeSessions = sessions
+      .filter(s => s.status === 'active')
+      .sort((a, b) => a.outTime - b.outTime);
+
+    // 2. Filter & Sort Past History (Same-day completed, most recently finished first)
+    const completedSessions = sessions
+      .filter(s => s.status === 'completed')
+      .sort((a, b) => b.outTime - a.outTime);
+
+    // Update Badge Counters
+    document.getElementById('activeCount').textContent = activeSessions.length;
+    document.getElementById('historyCount').textContent = completedSessions.length;
+
+    // Render Active Table Body
+    const activeBody = document.getElementById('activeTableBody');
+    if (activeSessions.length === 0) {
+      activeBody.innerHTML = `<tr><td colspan="8" class="empty-state">No active members inside the gym right now.</td></tr>`;
+    } else {
+      activeBody.innerHTML = activeSessions.map((s, idx) => {
+        const diffMs = s.outTime - currentTime;
+        const minsLeft = Math.max(1, Math.ceil(diffMs / 60000));
+        const isUrgent = minsLeft <= 15;
+
+        return `
+          <tr class="${isUrgent ? 'ending-soon' : ''}">
+            <td>${idx + 1}</td>
+            <td><strong>${s.id}</strong></td>
+            <td>${s.name}</td>
+            <td>
+              <span class="type-badge ${s.type === 'Online' ? 'type-online' : 'type-offline'}">
+                ${s.type}
+              </span>
+            </td>
+            <td>${formatDate(s.inTime)}</td>
+            <td>${formatTime(s.inTime)}</td>
+            <td><strong>${formatTime(s.outTime)}</strong></td>
+            <td>
+              <span class="time-left ${isUrgent ? 'urgent' : ''}">
+                ${minsLeft} min${minsLeft > 1 ? 's' : ''} left
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Render Past History Table Body
+    const historyBody = document.getElementById('historyTableBody');
+    if (completedSessions.length === 0) {
+      historyBody.innerHTML = `<tr><td colspan="8" class="empty-state">No completed sessions recorded for today yet.</td></tr>`;
+    } else {
+      historyBody.innerHTML = completedSessions.map((s, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${s.id}</strong></td>
+          <td>${s.name}</td>
+          <td>
+            <span class="type-badge ${s.type === 'Online' ? 'type-online' : 'type-offline'}">
+              ${s.type}
+            </span>
+          </td>
+          <td>${formatDate(s.inTime)}</td>
+          <td>${formatTime(s.inTime)}</td>
+          <td>${formatTime(s.outTime)}</td>
+          <td><span class="status-completed">✔ Session Completed</span></td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  // Handle Tab Switching
+  function switchTab(tab) {
+    currentTab = tab;
+    document.getElementById('tabActiveBtn').classList.toggle('active', tab === 'active');
+    document.getElementById('tabHistoryBtn').classList.toggle('active', tab === 'history');
+
+    document.getElementById('activeSection').style.display = tab === 'active' ? 'block' : 'none';
+    document.getElementById('historySection').style.display = tab === 'history' ? 'block' : 'none';
+    document.getElementById('sortHint').style.visibility = tab === 'active' ? 'visible' : 'hidden';
+  }
+
+  // Handle New QR Code Scan Form Submission
+  document.getElementById('qrScanForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const idInput = document.getElementById('memberIdInput');
+    const nameInput = document.getElementById('memberNameInput');
+    const typeInput = document.getElementById('memberTypeInput');
+    const slotMins = parseInt(document.getElementById('slotDuration').value, 10);
+
+    const scanTime = new Date();
+    const calculatedOutTime = new Date(scanTime.getTime() + slotMins * 60000);
+
+    sessions.push({
+      id: idInput.value.trim().toUpperCase(),
+      name: nameInput.value.trim(),
+      type: typeInput.value,
+      inTime: scanTime,
+      outTime: calculatedOutTime,
+      status: 'active'
+    });
+
+    idInput.value = '';
+    nameInput.value = '';
+    switchTab('active');
+    renderTables();
+  });
+
+  // Live Clock & Real-Time Table Refresh
+  function updateClock() {
+    const nowTime = new Date();
+    document.getElementById('liveClock').textContent = '🕒 ' + formatDate(nowTime) + ' | ' + nowTime.toLocaleTimeString('en-IN');
+  }
+
+  updateClock();
+  renderTables();
+  setInterval(() => {
+    updateClock();
+    renderTables();
+  }, 5000);
+</script>
+
+</body>
+</html>

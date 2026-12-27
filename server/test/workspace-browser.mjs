@@ -35,6 +35,7 @@ import messages from '../routes/messages.js';
 import remittances from '../routes/remittances.js';
 import dashboard from '../routes/dashboard.js';
 import gymRequests from '../routes/gymRequests.js';
+import adminRoutes from '../routes/admin.js';
 import { cleanupTestDatabase } from './cleanup.js';
 import { today } from '../services/memberships.js';
 const live = process.env.GENIE_LIVE_URL;
@@ -48,7 +49,7 @@ try {
   const password = randomUUID(); owner = await Partner.create({ name: 'QA Fitness Group', vendorCode: reference, password, branches: branches.map((branch) => branch._id) }); admin = await Partner.create({ name: 'QA Super Admin', vendorCode: `${reference}-ADMIN`, password, role: 'superadmin', branches: [] });
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   let origin = live;
-  if (!live) { const app = express(); app.use(express.json()); for (const [path, route] of Object.entries({ auth, members, account, plans, team, sessions, expenses, notifications, leads, messages, remittances, dashboard, 'gym-requests': gymRequests })) app.use(`/api/${path}`, route); app.use(express.static(resolve('../client/dist'))); app.get('*', (req, res) => res.sendFile(resolve('../client/dist/index.html'))); server = app.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve)); origin = `http://127.0.0.1:${server.address().port}`; }
+  if (!live) { const app = express(); app.use(express.json()); for (const [path, route] of Object.entries({ auth, members, account, plans, team, sessions, expenses, notifications, leads, messages, remittances, dashboard, admin: adminRoutes, 'gym-requests': gymRequests })) app.use(`/api/${path}`, route); app.use(express.static(resolve('../client/dist'))); app.get('*', (req, res) => res.sendFile(resolve('../client/dist/index.html'))); server = app.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve)); origin = `http://127.0.0.1:${server.address().port}`; }
   const login = async (vendorCode) => { const response = await fetch(`${origin}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vendorCode, password }) }); assert.equal(response.status, 200); return response.json(); };
   const ownerAccount = await login(reference); const adminAccount = await login(`${reference}-ADMIN`);
   const api = async (path, method = 'GET', body, token = ownerAccount.token) => { const response = await fetch(`${origin}/api${path}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: response.status, data: await response.json() }; };
@@ -71,7 +72,8 @@ try {
     assert.equal(submitted.status, 201);
   }
   const adminContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); await adminContext.addInitScript((account) => { localStorage.setItem('token', account.token); localStorage.setItem('partner', JSON.stringify(account)); }, adminAccount); const adminPage = await adminContext.newPage(); adminPage.setDefaultTimeout(30000); adminPage.on('pageerror', (error) => errors.push(error.message));
-  await adminPage.goto(`${origin}/`); await adminPage.waitForURL('**/admin/gym-requests');
+  await adminPage.goto(`${origin}/`); await adminPage.waitForURL('**/admin/dashboard');
+  await adminPage.goto(`${origin}/admin/gym-requests`);
   await adminPage.getByRole('searchbox', { name: 'Search gym, partner or contact' }).fill(reference);
   await adminPage.getByRole('button', { name: 'Review QA Powai Gym', exact: true }).click(); await adminPage.getByLabel('Review note', { exact: true }).fill('Approved for review'); await adminPage.getByRole('button', { name: 'Confirm decision', exact: true }).click(); await adminPage.getByRole('status').filter({ hasText: 'Request reviewed' }).waitFor(); approvedBranch = (await GymRequest.findById(request._id)).approvedBranch; assert.ok(approvedBranch); await adminPage.screenshot({ path: `${output}/desktop-super-admin.png`, fullPage: true });
   await adminPage.getByRole('button', { name: 'Review QA Rejected Gym', exact: true }).click();

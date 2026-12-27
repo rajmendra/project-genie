@@ -2,7 +2,12 @@ import { createElement, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { canAccess, moduleForPath } from '../utils/portal';
-import { HiOutlineHome, HiOutlineUsers, HiOutlineUserGroup, HiOutlineClipboardList, HiOutlineCurrencyRupee, HiOutlineClock, HiOutlineBell, HiOutlineChatAlt2, HiOutlineDocumentText, HiOutlineChevronDown, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineX, HiOutlineUserCircle, HiOutlineInbox, HiOutlineCheckCircle, HiOutlineXCircle } from 'react-icons/hi';
+import { HiOutlineHome, HiOutlineUsers, HiOutlineUserGroup, HiOutlineClipboardList, HiOutlineCurrencyRupee, HiOutlineClock, HiOutlineBell, HiOutlineChatAlt2, HiOutlineDocumentText, HiOutlineChevronDown, HiOutlineOfficeBuilding, HiOutlineShieldCheck, HiOutlineX, HiOutlineUserCircle, HiOutlineInbox, HiOutlineCheckCircle, HiOutlineXCircle, HiOutlineChartBar, HiOutlineUpload, HiOutlineCollection } from 'react-icons/hi';
+const adminGroups = [
+  { label: 'Platform', items: [['Overview', '/admin/dashboard', HiOutlineHome], ['Users', '/admin/users', HiOutlineUserGroup], ['Owners', '/admin/owners', HiOutlineUsers], ['Outlets', '/admin/outlets', HiOutlineOfficeBuilding], ['Gym requests', '/admin/gym-requests', HiOutlineInbox]] },
+  { label: 'Business', items: [['Membership plans', '/admin/plans', HiOutlineCollection], ['Reports', '/admin/reports', HiOutlineChartBar], ['Platform expenses', '/admin/expenses', HiOutlineCurrencyRupee]] },
+  { label: 'Operations', items: [['Support queries', '/admin/support', HiOutlineChatAlt2], ['Excel import', '/admin/import', HiOutlineUpload]] },
+];
 const groups = [
   { label: 'Workspace', items: [
     { label: 'Overview', path: '/dashboard', icon: HiOutlineHome },
@@ -31,11 +36,11 @@ export default function Sidebar({ isOpen, onClose }) {
   return <>
     {isOpen && <div className="sidebar-scrim" onClick={onClose} />}
     <aside className={`workspace-sidebar${isOpen ? ' is-open' : ''}`}>
-      <NavLink to={admin ? '/admin/gym-requests' : '/dashboard'} className="workspace-brand" onClick={onClose}><span className="brand-mark">G</span><span><strong>Genie Fit<span className="brand-period">.</span></strong><small>{admin ? 'ADMIN CONSOLE' : 'PARTNER WORKSPACE'}</small></span></NavLink>
+      <NavLink to={admin ? '/admin/dashboard' : '/dashboard'} className="workspace-brand" onClick={onClose}><span className="brand-mark">G</span><span><strong>Genie Fit<span className="brand-period">.</span></strong><small>{admin ? 'ADMIN CONSOLE' : 'PARTNER WORKSPACE'}</small></span></NavLink>
       <button className="icon-button sidebar-close" title="Close navigation" aria-label="Close navigation" onClick={onClose}><HiOutlineX /></button>
-      <nav aria-label="Main navigation">{admin ? <section><h2>Administration</h2>{[
+      <nav aria-label="Main navigation">{admin ? <>{adminGroups.map((group) => <section key={group.label}><h2>{group.label}</h2>{group.items.map(([label, path, Icon]) => <div key={path}><NavLink to={path} onClick={onClose} className={`workspace-nav-link${active(path) ? ' active' : ''}`}>{createElement(Icon)}<span>{label}</span></NavLink>{path === '/admin/gym-requests' && active(path) && <div className="workspace-subnav">{[
         ['', 'All requests', HiOutlineInbox], ['pending', 'Pending review', HiOutlineClock], ['approved', 'Approved gyms', HiOutlineCheckCircle], ['rejected', 'Rejected requests', HiOutlineXCircle],
-      ].map(([key, label, Icon]) => <Link key={key} to={`/admin/gym-requests${key ? `?status=${key}` : ''}`} onClick={onClose} aria-current={status === key ? 'page' : undefined} className={`workspace-nav-link${status === key ? ' active' : ''}`}>{createElement(Icon)}<span>{label}</span></Link>)}</section> : visibleGroups.map((group) => <section key={group.label}><h2>{group.label}</h2>{group.items.map((item) => {
+      ].map(([key, label]) => <Link key={key} to={`/admin/gym-requests${key ? `?status=${key}` : ''}`} onClick={onClose} aria-current={status === key ? 'page' : undefined} className={status === key ? 'active' : ''}>{label}</Link>)}</div>}</div>)}</section>)}</> : visibleGroups.map((group) => <section key={group.label}><h2>{group.label}</h2>{group.items.map((item) => {
         const Icon = item.icon;
         if (!item.children) return <NavLink key={item.path} to={item.path} onClick={onClose} className={`workspace-nav-link${active(item.path) ? ' active' : ''}`}><Icon /><span>{item.label}</span></NavLink>;
         const open = expanded ?? (pathname.startsWith('/member-master') || pathname === '/plan-master');

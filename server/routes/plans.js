@@ -51,11 +51,13 @@ router.post('/packages', handle(async (req, res) => {
 }));
 router.put('/packages/:id', handle(async (req, res) => {
   const branch = branchFor(req); if (!mongoose.isValidObjectId(req.params.id)) fail('Package not found.', 404);
+  if (await GymPackage.exists({ _id: req.params.id, partner: req.partner._id, platformPlan: { $exists: true, $ne: null } })) fail('This plan is managed by Super Admin. Submit a new proposal from the outlet.', 403);
   const plan = await GymPackage.findOneAndUpdate({ _id: req.params.id, partner: req.partner._id, branch: branch._id, archivedAt: null }, { $set: packagePayload(req.body) }, { new: true, runValidators: true });
   if (!plan) fail('Package not found.', 404); res.json(plan);
 }));
 router.delete('/packages/:id', handle(async (req, res) => {
   const branch = branchFor(req); if (!mongoose.isValidObjectId(req.params.id)) fail('Package not found.', 404);
+  if (await GymPackage.exists({ _id: req.params.id, partner: req.partner._id, platformPlan: { $exists: true, $ne: null } })) fail('This plan is managed by Super Admin.', 403);
   const plan = await GymPackage.findOneAndUpdate({ _id: req.params.id, partner: req.partner._id, branch: branch._id, archivedAt: null }, { $set: { archivedAt: new Date() } }, { new: true });
   if (!plan) fail('Package not found.', 404); res.json({ message: 'Package archived. Existing memberships and invoices are retained.' });
 }));

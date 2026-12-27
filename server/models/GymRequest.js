@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 const schema = new mongoose.Schema({
   partner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner', required: true, index: true },
-  branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', required: true },
+  branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', default: null },
   gymName: { type: String, required: true, maxlength: 150 },
   location: { type: String, required: true, maxlength: 500 },
   contactName: { type: String, required: true, maxlength: 120 },

@@ -11,6 +11,7 @@ const moduleRules = {
   remittances: ['My Records & Remittance', 'remittances'], 'freeze-alerts': ['Notification', 'freezealerts'],
   account: ['My Account Master', 'wallets'], plans: ['My Plan / Package Master', 'gympackages'],
   dashboard: ['Dashboard', 'members'], 'gym-requests': ['My Branch Master', 'gymrequests'],
+  outlets: ['My Branch Master', 'branches'], documents: ['My Branch Master', 'platformdocuments'],
 };
 
 export function accountView(req) {
@@ -33,6 +34,7 @@ const protect = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.partner = await Partner.findById(decoded.id).select('-password').populate('branches');
     if (!req.partner) return res.status(401).json({ message: 'Not authorized' });
+    if (req.partner.status && req.partner.status !== 'active') return res.status(401).json({ message: 'This owner account is not active. Contact Genie support.' });
     if (!decoded.staffId && (decoded.partnerVersion || 0) !== (req.partner.tokenVersion || 0)) return res.status(401).json({ message: 'Password changed. Please sign in again.' });
     req.actor = { _id: req.partner._id, name: req.partner.name, role: req.partner.role === 'superadmin' ? 'superadmin' : 'owner', modules: PORTAL_MODULES };
     if (decoded.staffId) {
@@ -41,7 +43,8 @@ const protect = async (req, res, next) => {
       req.actor = { _id: staff._id, name: staff.name, role: 'team', staffCode: staff.staffCode, modules: staff.modules, designation: staff.designation, modulePermissions: staff.modulePermissions };
       req.partner.branches = req.partner.branches.filter((branch) => staff.branches.some((id) => String(id) === String(branch._id)));
     }
-  } catch {
+  } catch (error) {
+    if (/Mongo|PoolCleared|MongooseServerSelection/.test(error.name)) return res.status(503).json({ message: 'The database is temporarily unavailable. Please try again.' });
     return res.status(401).json({ message: 'Token invalid' });
   }
   if (req.actor.role === 'team') {
@@ -61,7 +64,7 @@ const protect = async (req, res, next) => {
         if (permission && !permission[action]) return res.status(403).json({ message: `Your account does not have ${action} permission for this module.` });
       }
       if (req.body?.partner && String(req.body.partner) !== String(req.partner._id)) return res.status(403).json({ message: 'Account access denied.' });
-      if (!['team', 'account', 'dashboard', 'gym-requests'].includes(section)) {
+      if (!['team', 'account', 'dashboard', 'gym-requests', 'outlets', 'documents'].includes(section)) {
         if (mongoose.isValidObjectId(resource)) {
           const record = await mongoose.connection.collection(rule[1]).findOne({
             _id: new mongoose.Types.ObjectId(resource),
@@ -73,6 +76,9 @@ const protect = async (req, res, next) => {
       }
     }
   }
+  const section = req.originalUrl.split('?')[0].replace(/^\/api\//, '').split('/')[0];
+  const branch = req.body?.branch && req.partner.branches.find((item) => String(item._id) === String(req.body.branch));
+  if (req.method !== 'GET' && ['members', 'sessions', 'expenses', 'leads', 'plans', 'wallet'].includes(section) && branch?.status && branch.status !== 'approved') return res.status(403).json({ message: 'This outlet is not approved for operations.' });
   next();
 };
 

@@ -14,12 +14,14 @@ router.post('/login', async (req, res) => {
   try {
     const { vendorCode, password } = req.body;
     if (typeof vendorCode !== 'string' || typeof password !== 'string' || password.length > 200) return res.status(400).json({ message: 'Enter a valid login code and password.' });
-    const partner = await Partner.findOne({ vendorCode }).populate('branches');
+    const identifier = vendorCode.trim();
+    const partner = await Partner.findOne({ $or: [{ vendorCode: identifier }, { email: identifier.toLowerCase() }] }).populate('branches');
     if (!partner) {
       const staff = await TeamMember.findOne({ staffCode: vendorCode.trim().toUpperCase(), deletedAt: null }).select('+password');
       if (!staff || !(await staff.matchPassword(password))) return res.status(401).json({ message: 'Invalid login code or password' });
       const owner = await Partner.findById(staff.partner).populate('branches');
       if (!owner) return res.status(401).json({ message: 'Account unavailable' });
+      if (owner.status && owner.status !== 'active') return res.status(403).json({ message: 'This owner account is not active.' });
       res.set('Cache-Control', 'no-store');
       return res.json({
         _id: staff._id, partnerId: owner._id, vendorCode: staff.staffCode, name: staff.name, gymName: owner.name,
@@ -32,6 +34,7 @@ router.post('/login', async (req, res) => {
     if (!partner || !(await partner.matchPassword(password))) {
       return res.status(401).json({ message: 'Invalid vendor code or password' });
     }
+    if (partner.status && partner.status !== 'active') return res.status(403).json({ message: 'This account is awaiting approval or has been disabled. Contact Genie support.' });
     res.json({
       _id: partner._id,
       vendorCode: partner.vendorCode,

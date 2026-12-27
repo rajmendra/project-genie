@@ -10,6 +10,7 @@ const remittanceSchema = new mongoose.Schema({
   date: { type: Date, default: Date.now },
   status: { type: String, enum: ['payable', 'processing', 'cleared', 'uncleared'], default: 'payable' },
   remarks: { type: String },
+  history: [{ previousStatus: String, status: String, remark: String, updatedBy: String, at: { type: Date, default: Date.now } }],
 }, { timestamps: true });
 
 export default mongoose.model('Remittance', remittanceSchema);

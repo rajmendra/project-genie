@@ -5,6 +5,7 @@ import Member from '../models/Member.js';
 import Branch from '../models/Branch.js';
 import protect from '../middleware/auth.js';
 import { dateOnly } from '../services/memberships.js';
+import { verification } from '../services/outlets.js';
 
 const router = Router();
 router.use(protect);
@@ -28,7 +29,7 @@ const branchFor = (req, id) => {
 };
 const expire = (filter, now = new Date()) => Session.updateMany({ ...filter, status: { $in: activeStatuses }, endTime: { $lte: now } }, [
   { $set: { status: 'completed', completedAt: '$endTime' } },
-]);
+], { updatePipeline: true });
 const today = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: timeZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 function scanReference(value) {
   if (typeof value !== 'string' || value.length > 2048) fail('Enter a valid QR value or member ID.');
@@ -92,6 +93,7 @@ async function scan(req, res) {
     memberId = member.memberCode;
     memberName = `${member.name} ${member.surname}`.trim();
   }
+  if (member?.status === 'blocked' || await Member.exists({ partner: req.partner._id, memberCode: memberId, status: 'blocked' })) fail('This user is blocked from check-in.', 403);
   if (!memberName || memberName.length > 240) fail('Enter a valid member name.');
   const previous = await Session.findOne({ requestKey, partner: req.partner._id, branch: branch._id });
   if (previous) {
@@ -119,6 +121,11 @@ async function scan(req, res) {
   }
 }
 router.post('/scan', handle(scan));
+router.post('/check-in', handle(async (req, res) => {
+  const branch = branchFor(req, req.body.branch);
+  if (!branch.qrToken || req.body.token !== branch.qrToken || branch.status !== 'approved' || !(await verification(branch._id)).verified) fail('This outlet QR is not valid or verification is incomplete.', 403);
+  return scan(req, res);
+}));
 router.post('/', handle(scan));
 
 router.get('/', handle(async (req, res) => {

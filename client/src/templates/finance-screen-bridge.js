@@ -109,7 +109,8 @@ export function mountFinanceScreen() {
       if (gymPackage) {
         const edit = el('button', 'Edit Package', { type: 'button', class: 'btn btn-outline btn-sm', 'aria-label': `Edit Package: ${plan.name}` }); edit.addEventListener('click', () => editPackage(plan));
         const archive = el('button', 'Archive', { type: 'button', class: 'btn btn-danger btn-sm', 'aria-label': `Archive Package: ${plan.name}` });
-        edit.disabled = options.permissions?.edit === false; archive.disabled = options.permissions?.delete === false;
+        edit.disabled = options.permissions?.edit === false || Boolean(plan.platformPlan); archive.disabled = options.permissions?.delete === false || Boolean(plan.platformPlan);
+        if (plan.platformPlan) { edit.title = 'Managed by Super Admin'; archive.title = 'Managed by Super Admin'; }
         archive.addEventListener('click', async () => {
           if (busy || !confirm(`Archive ${plan.name}? Existing memberships and invoices will be retained.`)) return;
           busy = true; error('');

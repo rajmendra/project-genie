@@ -19,6 +19,16 @@ import AccountMaster from './pages/AccountMaster';
 import PlanMaster from './pages/PlanMaster';
 import GymMaster from './pages/GymMaster';
 import AdminGymRequests from './pages/AdminGymRequests';
+import AdminDashboard from './pages/AdminDashboard';
+import AdminDirectory from './pages/AdminDirectory';
+import AdminOutlets from './pages/AdminOutlets';
+import OutletDetails from './pages/OutletDetails';
+import AdminPlans from './pages/AdminPlans';
+import AdminReports from './pages/AdminReports';
+import AdminSupport from './pages/AdminSupport';
+import AdminExpenses from './pages/AdminExpenses';
+import AdminImport from './pages/AdminImport';
+import OutletCheckIn from './pages/OutletCheckIn';
 
 export default function App() {
   return (
@@ -33,6 +43,18 @@ export default function App() {
               <Route path="/account-master" element={<AccountMaster />} />
               <Route path="/team-master" element={<TeamMaster />} />
               <Route path="/branch-master" element={<GymMaster />} />
+              <Route path="/branch-master/:id" element={<OutletDetails />} />
+              <Route path="/check-in" element={<OutletCheckIn />} />
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/owners" element={<AdminDirectory key="owners" entity="owners" />} />
+              <Route path="/admin/users" element={<AdminDirectory key="users" entity="users" />} />
+              <Route path="/admin/outlets" element={<AdminOutlets />} />
+              <Route path="/admin/outlets/:id" element={<OutletDetails admin />} />
+              <Route path="/admin/plans" element={<AdminPlans />} />
+              <Route path="/admin/reports" element={<AdminReports />} />
+              <Route path="/admin/support" element={<AdminSupport />} />
+              <Route path="/admin/expenses" element={<AdminExpenses />} />
+              <Route path="/admin/import" element={<AdminImport />} />
               <Route path="/admin/gym-requests" element={<AdminGymRequests />} />
               <Route path="/plan-master" element={<PlanMaster />} />
               <Route path="/member-master" element={<MemberMaster />} />

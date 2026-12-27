@@ -1,0 +1,22 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { HiOutlinePencilAlt, HiOutlinePrinter } from 'react-icons/hi';
+import { PageHeading, FilterBar } from '../components/WorkspaceUI';
+import { useAdminData, DataError, DataTable, DownloadButton, IconAction, FormDialog, Field, Status } from '../components/AdminUI';
+import { money } from '../utils/membership';
+import api from '../api/axios';
+
+const types = [['outlets', 'Outlet reports'], ['users', 'User reports'], ['owners', 'Owner reports'], ['remittances', 'Remittance reports']];
+const moneyKeys = ['collected', 'gain', 'settled', 'payable', 'outletExpenses', 'platformExpenses', 'profit', 'amount'];
+export default function AdminReports() {
+  const [params, setParams] = useSearchParams(); const type = types.some(([key]) => key === params.get('type')) ? params.get('type') : 'outlets';
+  const [filters, setFilters] = useState({}); const [editing, setEditing] = useState(null); const [notice, setNotice] = useState('');
+  const report = useAdminData(`/admin/reports/${type}`, filters); const options = useAdminData('/admin/options');
+  const columns = (report.data?.columns || []).map((column) => ({ ...column, render: (row) => moneyKeys.includes(column.key) ? money(row[column.key]) : column.key === 'status' ? <Status value={row.status} /> : String(row[column.key] ?? '--') }));
+  if (type === 'remittances') columns.push({ key: 'action', label: 'Reconciliation', render: (row) => <IconAction icon={HiOutlinePencilAlt} title={`Update remittance ${row.invoiceNo}`} disabled={row.status === 'cleared'} onClick={() => setEditing(row)} /> });
+  return <div className="admin-module-page admin-reports"><PageHeading title="Reports" subtitle="Business performance & reconciliation" actions={<><DownloadButton path={`/admin/reports/${type}`} params={{ ...filters, format: 'csv' }} filename={`genie-${type}-report.csv`} /><button className="action-secondary" onClick={() => window.print()}><HiOutlinePrinter />Print report</button></>} /><DataError error={report.error || options.error} />{notice && <div className="form-success" role="status">{notice}</div>}<div className="workspace-tabs">{types.map(([key, label]) => <button key={key} className={type === key ? 'active' : ''} onClick={() => { setParams({ type: key }); setFilters({}); }}>{label}</button>)}</div><FilterBar dates value={filters} onChange={setFilters} placeholder="Search report records" fields={[{ key: 'owner', label: 'All owners', options: options.data?.owners.map((owner) => ({ value: owner._id, label: owner.name })) || [] }, { key: 'outlet', label: 'All outlets', options: options.data?.outlets.map((outlet) => ({ value: outlet._id, label: outlet.name })) || [] }, ...(type === 'remittances' ? [{ key: 'status', label: 'All statuses', options: ['payable', 'processing', 'cleared', 'uncleared'] }] : [])]} /><div className="admin-report-meta"><strong>{types.find(([key]) => key === type)[1]}</strong><span>{report.data?.rows.length || 0} records</span></div><DataTable columns={columns} rows={report.data?.rows} loading={report.loading} caption={types.find(([key]) => key === type)[1]} />{editing && <SettlementDialog record={editing} onClose={() => setEditing(null)} onSave={async (form) => { await api.patch(`/admin/remittances/${editing.id}`, form); setEditing(null); setNotice('Settlement status recorded. No money was transferred.'); await report.reload(); }} />}</div>;
+}
+function SettlementDialog({ record, onClose, onSave }) {
+  const [status, setStatus] = useState('processing'); const [remark, setRemark] = useState('');
+  return <FormDialog title={`Reconcile ${record.invoiceNo}`} onClose={onClose} onSubmit={() => onSave({ status, remark })} submitLabel="Record settlement status"><dl className="admin-detail-list"><div><dt>Owner / outlet</dt><dd>{record.owner} / {record.outlet}</dd></div><div><dt>Amount</dt><dd>{money(record.amount)}</dd></div><div><dt>Payment mode</dt><dd>{record.paymentMode}</dd></div></dl><div className="form-grid"><Field label="Recorded status" full><select aria-label="Recorded status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="processing">Processing</option><option value="cleared">Cleared / received</option><option value="uncleared">Uncleared</option></select></Field><Field label="Reconciliation remark" full><textarea rows={3} required value={remark} onChange={(event) => setRemark(event.target.value)} /></Field></div></FormDialog>;
+}

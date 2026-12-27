@@ -24,7 +24,7 @@ router.patch('/admin/:id', admin, handle(async (req, res) => {
     if (!request) fail('Request not found.', 404);
     if (request.status !== 'pending') fail('This request has already been reviewed.', 409);
     if (req.body.status === 'approved') {
-      const [branch] = await Branch.create([{ name: request.gymName, location: request.location, code: `GYM-${randomUUID().slice(0, 8).toUpperCase()}` }], { session });
+      const [branch] = await Branch.create([{ name: request.gymName, location: request.location, contactName: request.contactName, contactPhone: request.contactPhone, email: request.email, code: `GYM-${randomUUID().slice(0, 8).toUpperCase()}`, status: 'pending', verificationRequired: true }], { session });
       await Partner.updateOne({ _id: request.partner }, { $addToSet: { branches: branch._id } }, { session });
       request.approvedBranch = branch._id;
     }
@@ -34,10 +34,11 @@ router.patch('/admin/:id', admin, handle(async (req, res) => {
   res.json(result);
 }));
 router.get('/', handle(async (req, res) => {
-  res.json(await GymRequest.find({ partner: req.partner._id, branch: branchScope(req) }).populate('approvedBranch', 'name code').sort({ createdAt: -1 }).lean());
+  const branch = branchScope(req); const scope = req.actor.role === 'owner' ? { $or: [{ branch }, { branch: null }] } : { branch };
+  res.json(await GymRequest.find({ partner: req.partner._id, ...scope }).populate('approvedBranch', 'name code').sort({ createdAt: -1 }).lean());
 }));
 router.post('/', handle(async (req, res) => {
-  const branch = assignedBranch(req); operationReference(req.body.requestKey);
+  const branch = req.partner.branches.length ? assignedBranch(req) : null; operationReference(req.body.requestKey);
   const details = {};
   for (const [field, limit] of [['gymName', 150], ['location', 500], ['contactName', 120], ['contactPhone', 25], ['email', 250], ['note', 2000]]) {
     details[field] = typeof req.body[field] === 'string' ? req.body[field].trim() : '';
@@ -46,9 +47,9 @@ router.post('/', handle(async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) || !/^\+?[\d\s()-]{7,25}$/.test(details.contactPhone)) fail('Enter valid contact details.');
   const previous = await GymRequest.findOne({ requestKey: req.body.requestKey });
   if (previous) {
-    if (String(previous.partner) !== String(req.partner._id) || String(previous.branch) !== String(branch._id) || Object.keys(details).some((key) => previous[key] !== details[key])) fail('Reference already used for another request.', 409);
+    if (String(previous.partner) !== String(req.partner._id) || String(previous.branch || '') !== String(branch?._id || '') || Object.keys(details).some((key) => previous[key] !== details[key])) fail('Reference already used for another request.', 409);
     return res.json(previous);
   }
-  res.status(201).json(await GymRequest.create({ ...details, partner: req.partner._id, branch: branch._id, requestKey: req.body.requestKey, requestedBy: req.actor.name }));
+  res.status(201).json(await GymRequest.create({ ...details, partner: req.partner._id, branch: branch?._id || null, requestKey: req.body.requestKey, requestedBy: req.actor.name }));
 }));
 export default router;

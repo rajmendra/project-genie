@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { landingPath } from '../utils/portal';
 
@@ -10,6 +10,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -17,7 +18,9 @@ export default function Login() {
     setLoading(true);
     try {
       const account = await login(vendorCode, password);
-      navigate(landingPath(account));
+      const target = params.get('returnTo');
+      const internal = target?.startsWith('/') && !target.startsWith('//') && !target.includes('\\');
+      navigate(internal && account.role !== 'superadmin' ? target : landingPath(account));
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
     } finally {
@@ -39,14 +42,14 @@ export default function Login() {
           )}
 
           <div>
-            <label htmlFor="loginCode" className="block text-sm font-medium text-gray-700 mb-1.5">Vendor / Staff Code</label>
+            <label htmlFor="loginCode" className="block text-sm font-medium text-gray-700 mb-1.5">Email / Vendor / Staff Code</label>
             <input
               type="text"
               id="loginCode"
               autoComplete="username"
               value={vendorCode}
               onChange={(e) => setVendorCode(e.target.value)}
-              placeholder="Enter vendor or staff code"
+              placeholder="Enter email or login code"
               required
               className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition text-sm"
             />

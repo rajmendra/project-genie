@@ -13,6 +13,8 @@ const memberSchema = new mongoose.Schema({
   email: { type: String, default: '' },
   documentRef: { type: String, default: '', maxlength: 120 },
   address: { type: String, default: '', maxlength: 1000 },
+  status: { type: String, enum: ['active', 'blocked'], default: 'active' },
+  blockReason: { type: String, default: '', maxlength: 1000 },
   pinCode: { type: String, default: '', maxlength: 20 },
   lead: { type: mongoose.Schema.Types.ObjectId, ref: 'Lead' },
   currentAdmission: { type: mongoose.Schema.Types.ObjectId, ref: 'Admission' },

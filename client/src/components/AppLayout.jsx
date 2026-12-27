@@ -18,8 +18,9 @@ export default function AppLayout() {
     );
   }
 
-  if (!partner) return <Navigate to="/login" replace />;
-  if (partner.role === 'superadmin' && !location.pathname.startsWith('/admin/')) return <Navigate to="/admin/gym-requests" replace />;
+  if (!partner) return <Navigate to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (partner.role === 'superadmin' && !location.pathname.startsWith('/admin/')) return <Navigate to="/admin/dashboard" replace />;
+  if (partner.role === 'owner' && !partner.branches?.length && location.pathname === '/dashboard') return <Navigate to="/branch-master" replace />;
   if (location.pathname.startsWith('/admin/') && partner.role !== 'superadmin') return <Navigate to={landingPath(partner)} replace />;
   const module = moduleForPath(location.pathname);
   if (module && !canAccess(partner, module)) return <Navigate to={landingPath(partner)} replace />;

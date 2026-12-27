@@ -4,6 +4,7 @@ import Member from '../models/Member.js';
 import Admission from '../models/Admission.js';
 import Invoice from '../models/Invoice.js';
 import GymPackage from '../models/GymPackage.js';
+import Branch from '../models/Branch.js';
 
 export const PLAN_MONTHS = [1, 2, 3, 6, 12];
 export const PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
@@ -106,8 +107,10 @@ async function packageMembership(payload, partner, branch, session, legacy = fal
 }
 
 async function invoiceFor({ member, admission, partner, branchName, kind, amountPaid, requestKey, session, paymentMode, paymentRemark }) {
+  const branch = await Branch.findById(member.branch).session(session);
   const [invoice] = await Invoice.create([{
     partner: partner._id, branch: member.branch, member: member._id,
+    platformCommissionPercent: branch?.commissionPercent || 0,
     lead: member.lead, admission: admission._id,
     invoiceNo: `INV-${today().replaceAll('-', '')}-${randomUUID().slice(0, 12).toUpperCase()}`,
     gymName: partner.name, branchName, memberCode: member.memberCode,

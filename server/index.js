@@ -19,14 +19,19 @@ import accountRoutes from './routes/account.js';
 import planRoutes from './routes/plans.js';
 import dashboardRoutes from './routes/dashboard.js';
 import gymRequestRoutes from './routes/gymRequests.js';
+import adminRoutes from './routes/admin.js';
+import outletRoutes, { documentRouter } from './routes/outlets.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, '.env') });
-connectDB();
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '3mb' }));
+app.use('/api', async (req, res, next) => {
+  try { await connectDB(); next(); }
+  catch { res.status(503).json({ message: 'The database is temporarily unavailable. Please try again.' }); }
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/sessions', sessionRoutes);
@@ -43,6 +48,9 @@ app.use('/api/account', accountRoutes);
 app.use('/api/plans', planRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/gym-requests', gymRequestRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/outlets', outletRoutes);
+app.use('/api/documents', documentRouter);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 

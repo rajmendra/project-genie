@@ -12,6 +12,7 @@ const invoiceSchema = new mongoose.Schema({
   phoneNumber: { type: String, default: '' },
   membershipType: { type: String, required: true },
   amountPaid: { type: Number, required: true },
+  platformCommissionPercent: { type: Number, min: 0, max: 100 },
   balanceAmount: { type: Number, default: 0 },
   totalAmount: { type: Number },
   discount: { type: Number, default: 0 },

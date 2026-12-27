@@ -72,7 +72,7 @@ router.patch('/settings', handle(async (req, res) => {
   res.json({ slotMinutes });
 }));
 
-async function scan(req, res) {
+export async function scanSession(req, res) {
   const branch = branchFor(req, req.body.branch);
   const filter = scope(req, String(branch._id));
   const body = req.body;
@@ -120,13 +120,13 @@ async function scan(req, res) {
     res.json({ session: existing, alreadyActive: true });
   }
 }
-router.post('/scan', handle(scan));
+router.post('/scan', handle(scanSession));
 router.post('/check-in', handle(async (req, res) => {
   const branch = branchFor(req, req.body.branch);
   if (!branch.qrToken || req.body.token !== branch.qrToken || branch.status !== 'approved' || !(await verification(branch._id)).verified) fail('This outlet QR is not valid or verification is incomplete.', 403);
-  return scan(req, res);
+  return scanSession(req, res);
 }));
-router.post('/', handle(scan));
+router.post('/', handle(scanSession));
 
 router.get('/', handle(async (req, res) => {
   const filter = scope(req, req.query.branch);

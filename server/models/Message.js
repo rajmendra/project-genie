@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const messageSchema = new mongoose.Schema({
   partner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner', required: true },
+  member: { type: mongoose.Schema.Types.ObjectId, ref: 'Member' },
   branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', default: null },
   to: { type: String, required: true },
   subject: { type: String, required: true },

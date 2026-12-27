@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { landingPath } from '../utils/portal';
 
@@ -77,6 +77,7 @@ export default function Login() {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+        <Link to="/member/login" className="mt-5 block text-center text-sm text-gray-600">Member sign in</Link>
       </div>
     </div>
   );

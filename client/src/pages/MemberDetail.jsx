@@ -5,10 +5,15 @@ import api from '../api/axios';
 import { useBranch } from '../context/BranchContext';
 import { MemberNav, ErrorNotice, Loading, primaryClass, secondaryClass } from '../components/MemberUI';
 import InvoiceDialog from '../components/InvoiceDialog';
+import { Credentials } from '../components/AdminUI';
+import { useAuth } from '../context/AuthContext';
 import { memberName, displayDate, money, errorMessage } from '../utils/membership';
 
 export default function MemberDetail() {
   const { id } = useParams();
+  const { partner } = useAuth();
+  const [credentials, setCredentials] = useState(null);
+  const [issuing, setIssuing] = useState(false);
   const { selectedBranch } = useBranch();
   const location = useLocation();
   const [data, setData] = useState(null);
@@ -28,6 +33,13 @@ export default function MemberDetail() {
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="min-w-0 break-words text-xl font-bold text-gray-900">{data ? memberName(data.member) : 'Member Details'}</h1><Link to="/member-master" className={secondaryClass}><HiOutlineArrowLeft className="h-4 w-4" />Members</Link></div><MemberNav /><ErrorNotice message={error} />
     {location.state?.message && <p role="status" className="text-sm text-green-700">{location.state.message}</p>}
+    {partner?.role === 'owner' && data && <button type="button" className={secondaryClass} disabled={issuing} onClick={async () => {
+      if (!window.confirm('Issue a new member app password? Any previous member app login will be signed out.')) return;
+      setIssuing(true); setError('');
+      try { const response = await api.post(`/members/${id}/app-access`, { branch: selectedBranch._id }); setCredentials(response.data); }
+      catch (err) { setError(errorMessage(err)); } finally { setIssuing(false); }
+    }}>{issuing ? 'Issuing access...' : 'Issue / reset member app access'}</button>}
+    {credentials && <Credentials entries={[{ ...credentials, name: memberName(data.member) }]} onClose={() => setCredentials(null)} />}
     {loading ? <Loading /> : data && <>
       <div className="flex flex-wrap gap-2"><Link to={`/member-master/${id}/edit`} className={secondaryClass}><HiOutlinePencilAlt className="h-4 w-4" />Edit Details</Link><Link to={`/member-master/billing?member=${id}`} className={secondaryClass}><HiOutlineCreditCard className="h-4 w-4" />Record Payment</Link><Link to={`/member-master/billing?member=${id}&action=renew`} className={primaryClass}><HiOutlineRefresh className="h-4 w-4" />Renew</Link></div>
       <dl className="grid grid-cols-1 gap-5 border-y border-gray-200 py-5 sm:grid-cols-2 xl:grid-cols-4">{[

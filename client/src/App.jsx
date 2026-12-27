@@ -29,6 +29,7 @@ import AdminSupport from './pages/AdminSupport';
 import AdminExpenses from './pages/AdminExpenses';
 import AdminImport from './pages/AdminImport';
 import OutletCheckIn from './pages/OutletCheckIn';
+import MemberApp from './pages/MemberApp';
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
         <BranchProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/member/*" element={<MemberApp />} />
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/wallet/*" element={<Navigate to="/account-master" replace />} />

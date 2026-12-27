@@ -4,6 +4,8 @@ import Member from '../models/Member.js';
 import Admission from '../models/Admission.js';
 import Invoice from '../models/Invoice.js';
 import protect from '../middleware/auth.js';
+import { issueMemberAccess } from '../services/memberAccess.js';
+import MemberAccess from '../models/MemberAccess.js';
 import { availablePackages } from '../services/packageCatalog.js';
 import { branchScope } from '../services/branchScope.js';
 import { fail, memberDetails, registerMember, renewMember, recordPayment, today } from '../services/memberships.js';
@@ -71,6 +73,19 @@ router.get('/', handle(async (req, res) => {
 }));
 
 router.get('/packages', availablePackages);
+router.get('/:id/app-access', handle(async (req, res) => {
+  if (!['owner', 'superadmin'].includes(req.actor.role)) fail('Only the gym owner can manage member access.', 403);
+  const member = await Member.findOne({ _id: req.params.id, ...scope(req) });
+  if (!member) fail('Member not found.', 404);
+  const access = await MemberAccess.findOne({ member: member._id }).select('mustChangePassword updatedAt');
+  res.set('Cache-Control', 'no-store'); res.json({ enabled: Boolean(access), mustChangePassword: access?.mustChangePassword || false });
+}));
+router.post('/:id/app-access', handle(async (req, res) => {
+  if (!['owner', 'superadmin'].includes(req.actor.role)) fail('Only the gym owner can manage member access.', 403);
+  const member = await Member.findOne({ _id: req.params.id, ...scope(req) });
+  if (!member) fail('Member not found.', 404);
+  res.set('Cache-Control', 'no-store'); res.status(201).json(await issueMemberAccess(member, req.actor));
+}));
 router.get('/:id', handle(async (req, res) => {
   const member = await Member.findOne({ _id: req.params.id, ...scope(req) }).populate('currentAdmission').lean();
   if (!member) fail('Member not found.', 404);

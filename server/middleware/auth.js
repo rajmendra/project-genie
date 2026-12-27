@@ -32,6 +32,7 @@ const protect = async (req, res, next) => {
   try {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.aud === 'genie-member-app') return res.status(401).json({ message: 'Use your partner or staff login for this workspace.' });
     req.partner = await Partner.findById(decoded.id).select('-password').populate('branches');
     if (!req.partner) return res.status(401).json({ message: 'Not authorized' });
     if (req.partner.status && req.partner.status !== 'active') return res.status(401).json({ message: 'This owner account is not active. Contact Genie support.' });

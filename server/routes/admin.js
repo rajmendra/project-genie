@@ -160,7 +160,7 @@ router.delete('/outlets/:id/trainers/:trainer', handle(async (req, res) => {
 router.get('/owners/:id/trainers', handle(async (req, res) => res.json(await TeamMember.find({ partner: objectId(req.params.id), designation: { $in: ['Gym Trainer', 'Personal Trainer'] }, deletedAt: null }).select('name designation branches contact email'))));
 router.patch('/documents/:id', handle(async (req, res) => {
   if (!['verified', 'rejected'].includes(req.body.status)) fail('Choose a document decision.');
-  const document = await PlatformDocument.findById(objectId(req.params.id)); if (!document || document.entityType !== 'outlet') fail('Verification document not found.', 404);
+  const document = await PlatformDocument.findById(objectId(req.params.id)); if (!document || !['outlet', 'gym-request'].includes(document.entityType)) fail('Verification document not found.', 404);
   document.status = req.body.status; document.reviewNote = text(req.body.reason, 'review note', 1000, document.status === 'rejected'); document.reviewedBy = req.actor.name; document.reviewedAt = new Date(); await document.save(); res.json(document);
 }));
 

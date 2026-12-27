@@ -20,6 +20,7 @@ import planRoutes from './routes/plans.js';
 import dashboardRoutes from './routes/dashboard.js';
 import gymRequestRoutes from './routes/gymRequests.js';
 import adminRoutes from './routes/admin.js';
+import memberAppRoutes from './routes/memberApp.js';
 import outletRoutes, { documentRouter } from './routes/outlets.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,7 @@ app.use('/api', async (req, res, next) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/member-app', memberAppRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/expenses', expenseRoutes);

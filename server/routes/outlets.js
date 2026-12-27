@@ -4,6 +4,7 @@ import protect from '../middleware/auth.js';
 import PlatformDocument from '../models/PlatformDocument.js';
 import PlatformExpense from '../models/PlatformExpense.js';
 import PlatformPlan from '../models/PlatformPlan.js';
+import GymRequest from '../models/GymRequest.js';
 import { outletFor, outletDetail, ownerForOutlet, outletPayload, decodeDocument, REQUIRED_DOCUMENTS, issueQr } from '../services/outlets.js';
 import { handle, objectId, text, amount } from '../services/platformValidation.js';
 import { fail } from '../services/memberships.js';
@@ -15,8 +16,11 @@ documentRouter.get('/:id', handle(async (req, res) => {
   const document = await PlatformDocument.findById(req.params.id).select('+data');
   if (!document) fail('Document not found.', 404);
   if (req.actor.role !== 'superadmin') {
-    if (req.actor.role !== 'owner' || document.entityType !== 'outlet' || String(document.partner) !== String(req.partner._id)) fail('Document access denied.', 403);
-    await outletFor(req, String(document.entityId));
+    if (req.actor.role !== 'owner' || String(document.partner) !== String(req.partner._id)) fail('Document access denied.', 403);
+    if (document.entityType === 'gym-request') {
+      if (!await GymRequest.exists({ _id: document.entityId, partner: req.partner._id })) fail('Document access denied.', 403);
+    } else if (document.entityType === 'outlet') await outletFor(req, String(document.entityId));
+    else fail('Document access denied.', 403);
   }
   res.set({ 'Content-Type': document.mime, 'Content-Disposition': `attachment; filename="document-${document._id}.${document.mime === 'application/pdf' ? 'pdf' : document.mime === 'image/png' ? 'png' : 'jpg'}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
   res.send(document.data);

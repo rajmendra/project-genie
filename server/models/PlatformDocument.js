@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 const schema = new mongoose.Schema({
-  entityType: { type: String, enum: ['outlet', 'expense'], required: true },
+  entityType: { type: String, enum: ['outlet', 'expense', 'gym-request'], required: true },
   entityId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   partner: { type: mongoose.Schema.Types.ObjectId, ref: 'Partner' },
-  category: { type: String, enum: ['business-registration', 'owner-identity', 'receipt'], required: true },
+  category: { type: String, enum: ['business-registration', 'owner-identity', 'receipt', 'pan-card', 'gst-certificate', 'owner-photo'], required: true },
   name: { type: String, required: true, maxlength: 150 },
   mime: { type: String, enum: ['application/pdf', 'image/png', 'image/jpeg'], required: true },
   size: { type: Number, required: true },

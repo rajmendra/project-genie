@@ -10,7 +10,7 @@
 
 ## Gym Onboarding
 
-- Partner entry: Gyms & requests > New Gym Onboarding; available on mobile and desktop.
+- Super Admin entry: Gym request review > New Gym Onboarding; select the gym owner account. The onboarding form is removed from the partner workspace and full onboarding submission/document upload is restricted to Super Admin. Available on mobile and desktop.
 - Fields: gym name, owner name, mobile, WhatsApp, email, full address, latitude, longitude, optional altitude, GST registration/GSTIN and notes.
 - Browser geolocation is opt-in and may be entered manually.
 - Required files: Aadhaar, PAN, owner photo and business registration/trade licence. GST certificate is required when GST registered. PDF/JPG/PNG, at most 1 MB each; photo JPG/PNG only.

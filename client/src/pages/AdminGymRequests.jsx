@@ -4,6 +4,8 @@ import { HiOutlineOfficeBuilding, HiOutlineClock, HiOutlineCheckCircle, HiOutlin
 import { PageHeading, FilterBar, EmptyState, matchesFilter } from '../components/WorkspaceUI';
 import { ReviewForm } from './GymMaster';
 import api from '../api/axios';
+import GymOnboarding from '../components/GymOnboarding';
+import { useAdminData } from '../components/AdminUI';
 
 const views = [
   { key: '', label: 'All requests', icon: HiOutlineInbox },
@@ -16,6 +18,8 @@ const date = (value) => value ? new Date(value).toLocaleDateString('en-IN', { da
 export default function AdminGymRequests() {
   const [params, setParams] = useSearchParams();
   const status = views.some((view) => view.key === params.get('status')) ? params.get('status') : '';
+  const [adding, setAdding] = useState(false);
+  const { data: options } = useAdminData('/admin/options');
   const [requests, setRequests] = useState([]);
   const [filters, setFilters] = useState({});
   const [selectedId, setSelectedId] = useState(null);
@@ -56,7 +60,7 @@ export default function AdminGymRequests() {
   };
 
   return <div className="admin-page">
-    <PageHeading title="Gym request review" subtitle="Partner network / Gym onboarding" actions={<button className="action-secondary" disabled={loading} onClick={load}><HiOutlineRefresh className={loading ? 'is-spinning' : ''} />Refresh</button>} />
+    <PageHeading title="Gym request review" subtitle="Partner network / Gym onboarding" actions={<><button className="action-primary" onClick={() => setAdding(true)}>New Gym Onboarding</button><button className="action-secondary" disabled={loading} onClick={load}><HiOutlineRefresh className={loading ? 'is-spinning' : ''} />Refresh</button></>} />
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="form-success" role="status">{notice}</div>}
     <div className="admin-summary" aria-label="Request summary">{views.map(({ key, label, icon: Icon }) => <button key={key} className={`admin-metric ${key || 'total'}${status === key ? ' selected' : ''}`} aria-pressed={status === key} onClick={() => changeView(key)}><span className="admin-metric-icon">{createElement(Icon)}</span><span className="admin-metric-content"><span>{label}</span><strong>{loading && !requests.length ? '--' : count(key)}</strong></span><HiOutlineArrowRight className="metric-arrow" /></button>)}</div>
@@ -80,6 +84,7 @@ export default function AdminGymRequests() {
         {selected.status === 'pending' && <div className="inspector-actions"><button className="action-primary" onClick={() => setReview(selected)}><HiOutlineClipboardCheck />Review request<HiOutlineArrowRight /></button></div>}
       </> : <div className="inspector-empty"><HiOutlineClipboardCheck /><h2>Request details</h2><p>{loading ? 'Loading partner requests...' : 'No request selected'}</p></div>}</aside>
     </div>
+    {adding && <GymOnboarding owners={options?.owners || []} onClose={() => setAdding(false)} onSave={async () => { setAdding(false); await load(); setNotice('Gym onboarding submitted for verification.'); }} />}
     {review && <ReviewForm request={review} onClose={() => setReview(null)} onSave={async () => { setReview(null); await load(); setNotice('Request reviewed.'); }} />}
   </div>;
 }

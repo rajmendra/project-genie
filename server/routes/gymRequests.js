@@ -25,7 +25,7 @@ router.get('/:id/documents', handle(async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   res.json(await PlatformDocument.find({ entityType: request.approvedBranch ? 'outlet' : 'gym-request', entityId: request.approvedBranch || request._id }).sort({ createdAt: -1 }).lean());
 }));
-router.post('/:id/documents', handle(async (req, res) => {
+router.post('/:id/documents', admin, handle(async (req, res) => {
   const request = await requestFor(req);
   if (request.status !== 'pending') fail('Only pending requests accept uploads.', 409);
   if (![...requiredDocuments, 'gst-certificate'].includes(req.body.category)) fail('Choose a valid document category.');
@@ -67,10 +67,17 @@ router.get('/', handle(async (req, res) => {
   res.json(await GymRequest.find({ partner: req.partner._id, ...scope }).populate('approvedBranch', 'name code').sort({ createdAt: -1 }).lean());
 }));
 router.post('/', handle(async (req, res) => {
-  const branch = req.partner.branches.length ? assignedBranch(req) : null; operationReference(req.body.requestKey);
+  const isAdmin = req.actor.role === 'superadmin';
+  let owner = req.partner;
+  if (isAdmin) {
+    if (!mongoose.isValidObjectId(req.body.owner)) fail('Select a valid gym owner.');
+    owner = await Partner.findOne({ _id: req.body.owner, role: { $ne: 'superadmin' }, status: { $nin: ['deleted', 'denied', 'blocked'] } });
+    if (!owner) fail('Select an available gym owner.', 404);
+  }
+  const branch = isAdmin ? null : req.partner.branches.length ? assignedBranch(req) : null; operationReference(req.body.requestKey);
   const details = {};
   if (req.body.onboardingVersion === 2) {
-    if (req.actor.role !== 'owner') fail('Only the owner can submit full onboarding.', 403);
+    if (!isAdmin) fail('Only Super Admin can submit gym onboarding.', 403);
     for (const [key, min, max] of [['latitude', -90, 90], ['longitude', -180, 180], ['altitude', -500, 10000]]) {
       if (key === 'altitude' && (req.body[key] === '' || req.body[key] == null)) continue;
       if (req.body[key] === '' || req.body[key] == null || typeof req.body[key] === 'boolean' || !Number.isFinite(Number(req.body[key])) || Number(req.body[key]) < min || Number(req.body[key]) > max) fail(`Enter a valid ${key}.`);
@@ -90,9 +97,9 @@ router.post('/', handle(async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) || !/^\+?[\d\s()-]{7,25}$/.test(details.contactPhone)) fail('Enter valid contact details.');
   const previous = await GymRequest.findOne({ requestKey: req.body.requestKey });
   if (previous) {
-    if (String(previous.partner) !== String(req.partner._id) || String(previous.branch || '') !== String(branch?._id || '') || Object.keys(details).some((key) => previous[key] !== details[key])) fail('Reference already used for another request.', 409);
+    if (String(previous.partner) !== String(owner._id) || String(previous.branch || '') !== String(branch?._id || '') || Object.keys(details).some((key) => previous[key] !== details[key])) fail('Reference already used for another request.', 409);
     return res.json(previous);
   }
-  res.status(201).json(await GymRequest.create({ ...details, partner: req.partner._id, branch: branch?._id || null, requestKey: req.body.requestKey, requestedBy: req.actor.name }));
+  res.status(201).json(await GymRequest.create({ ...details, partner: owner._id, branch: branch?._id || null, requestKey: req.body.requestKey, requestedBy: req.actor.name }));
 }));
 export default router;

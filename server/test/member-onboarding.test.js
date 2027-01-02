@@ -63,13 +63,14 @@ test('member support and profile are self-scoped; reset and blocking revoke acce
   const account = await MemberAccess.findOne({ member: user._id }).lean(); assert.equal(account.password, undefined);
 });
 test('full gym onboarding validates coordinates and requires verified private documents before approval', async () => {
-  const body = { branch: String(branch._id), gymName: 'New Gym', contactName: 'Owner', contactPhone: '0000000123', whatsappNumber: '0000000123', location: 'Mumbai full address', email: 'gym@example.invalid', latitude: 19.07, longitude: 72.87, onboardingVersion: 2, requestKey: randomUUID() };
-  assert.equal((await request('/gym-requests', 'POST', { ...body, latitude: 91 })).status, 400);
-  const created = await request('/gym-requests', 'POST', body); assert.equal(created.status, 201); application = created.data;
+  const body = { owner: String(owner._id), gymName: 'New Gym', contactName: 'Owner', contactPhone: '0000000123', whatsappNumber: '0000000123', location: 'Mumbai full address', email: 'gym@example.invalid', latitude: 19.07, longitude: 72.87, onboardingVersion: 2, requestKey: randomUUID() };
+  assert.equal((await request('/gym-requests', 'POST', { ...body, latitude: 91 }, adminToken)).status, 400);
+  assert.equal((await request('/gym-requests', 'POST', body)).status, 403);
+  const created = await request('/gym-requests', 'POST', body, adminToken); assert.equal(created.status, 201); application = created.data;
   assert.equal((await request(`/gym-requests/admin/${application._id}`, 'PATCH', { status: 'approved' }, adminToken)).status, 409);
   for (const category of ['owner-identity', 'pan-card', 'owner-photo', 'business-registration']) {
     const photo = category === 'owner-photo';
-    const uploaded = await request(`/gym-requests/${application._id}/documents`, 'POST', { category, name: photo ? 'photo.jpg' : 'private.pdf', mime: photo ? 'image/jpeg' : 'application/pdf', base64: (photo ? Buffer.from([255,216,255,0]) : Buffer.from('%PDF-1.4\n%%EOF')).toString('base64') });
+    const uploaded = await request(`/gym-requests/${application._id}/documents`, 'POST', { category, name: photo ? 'photo.jpg' : 'private.pdf', mime: photo ? 'image/jpeg' : 'application/pdf', base64: (photo ? Buffer.from([255,216,255,0]) : Buffer.from('%PDF-1.4\n%%EOF')).toString('base64') }, adminToken);
     assert.equal(uploaded.status, 201, JSON.stringify(uploaded.data)); assert.equal(uploaded.data.data, undefined);
     assert.equal((await request(`/admin/documents/${uploaded.data._id}`, 'PATCH', { status: 'verified', reviewNote: 'Checked' }, adminToken)).status, 200);
   }
@@ -103,9 +104,9 @@ test('member and onboarding screens render without overflow on mobile and deskto
         await page.screenshot({ path: `${output}/${width}-${tab}.png`, fullPage: true });
       }
     }
-    await context.addInitScript(({ token, owner }) => { localStorage.setItem('token', token); localStorage.setItem('partner', JSON.stringify(owner)); }, { token: ownerToken, owner: { _id: String(owner._id), name: owner.name, role: 'owner', branches: [{ _id: String(branch._id), name: branch.name }], modules: [] } });
+    await context.addInitScript(({ token, owner }) => { localStorage.setItem('token', token); localStorage.setItem('partner', JSON.stringify(owner)); }, { token: adminToken, owner: { _id: String(owner._id), name: owner.name, role: 'superadmin', branches: [{ _id: String(branch._id), name: branch.name }], modules: [] } });
     // Read the onboarding form through the actual partner route in the same build.
-    await page.goto(`${origin}/branch-master`);
+    await page.goto(`${origin}/admin/gym-requests`);
     await page.getByRole('button', { name: 'New Gym Onboarding', exact: true }).click();
     await page.getByRole('dialog').waitFor();
     for (const width of [390, 1440]) {
